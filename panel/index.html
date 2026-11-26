@@ -192,6 +192,50 @@
   .cfg-acc button:hover{color:var(--accent);border-color:var(--accent)}
   .cfg-acc button:disabled{opacity:.3;cursor:default}
   .cfg-acc button[title="Borrar fila"]:hover{color:var(--warn);border-color:var(--warn)}
+  /* Balance semanal */
+  .bal-form{background:var(--paper-2);border:1px solid var(--line);border-radius:1.5mm;padding:3.6mm;margin-bottom:6mm}
+  .bal-top{display:flex;gap:2.4mm;align-items:center;flex-wrap:wrap;margin-bottom:3mm}
+  .bal-top label{font:700 7.5pt/1.2 'IBM Plex Mono',monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .bal-in{font:500 10.5pt/1.3 Archivo,sans-serif;color:var(--ink);background:var(--paper);border:1px solid var(--line);
+    border-radius:1mm;padding:1.8mm 2.2mm;min-width:0}
+  .bal-in:focus{outline:none;border-color:var(--accent);background:var(--paper-2)}
+  .bal-in.m{text-align:right;font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums}
+  .bal-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:5mm}
+  .bal-h{font:700 8pt/1.2 'IBM Plex Mono',monospace;letter-spacing:.1em;text-transform:uppercase;margin:0 0 2mm;
+    padding:1.6mm 2mm;border-radius:1mm;color:#fff;background:var(--accent)}
+  .bal-h.pas{background:#3a352d}
+  .bal-row{display:grid;grid-template-columns:1fr 31mm auto 7mm;gap:1.4mm;align-items:center;margin-bottom:1.4mm}
+  .bal-row.pas{grid-template-columns:1fr 31mm 7mm}
+  .bal-row .cob{display:flex;align-items:center;gap:1mm;font:600 7pt/1 'IBM Plex Mono',monospace;text-transform:uppercase;color:var(--muted);cursor:pointer;white-space:nowrap}
+  .bal-x{font:700 9pt/1 'IBM Plex Mono',monospace;color:var(--muted);background:none;border:1px solid var(--line);border-radius:1mm;height:7mm;cursor:pointer}
+  .bal-x:hover{color:var(--warn);border-color:var(--warn)}
+  .bal-add{font:700 7.5pt/1 'IBM Plex Mono',monospace;letter-spacing:.05em;text-transform:uppercase;color:var(--accent);
+    background:none;border:1px dashed var(--line);border-radius:1mm;padding:2mm 3mm;cursor:pointer;margin-top:.6mm}
+  .bal-sum{display:flex;justify-content:space-between;gap:2mm;padding:2mm 2mm 0;margin-top:2mm;border-top:1px solid var(--line);
+    font:700 9pt/1.2 'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.04em}
+  .bal-res{display:grid;grid-template-columns:1fr 1fr;gap:2.4mm;margin-top:4mm}
+  .bal-res div{background:var(--ink);color:#fff;border-radius:1mm;padding:2.6mm 3mm;display:flex;justify-content:space-between;align-items:baseline;gap:2mm;flex-wrap:wrap}
+  .bal-res span{font:700 7.5pt/1.2 'IBM Plex Mono',monospace;letter-spacing:.06em;text-transform:uppercase;opacity:.8}
+  .bal-res b{font:700 13pt/1.1 'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums}
+  .bal-act{display:flex;gap:2mm;justify-content:flex-end;align-items:center;margin-top:3.4mm;flex-wrap:wrap}
+  .bal-msg{flex:1;font:700 8.5pt/1.3 'IBM Plex Mono',monospace;color:var(--muted)}
+  .bal-msg.err{color:var(--warn)}
+  .bal-chart{background:var(--paper-2);border:1px solid var(--line);border-radius:1.5mm;padding:3mm 3mm 2mm;margin-bottom:6mm;position:relative}
+  .bal-leg{display:flex;gap:4mm;flex-wrap:wrap;font:600 8pt/1.2 'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-bottom:2mm}
+  .bal-leg i{display:inline-block;width:4mm;height:2px;vertical-align:middle;margin-right:1.4mm;border-radius:1px}
+  .bal-chart svg{display:block;width:100%;height:auto;overflow:visible}
+  .bal-tip{position:absolute;pointer-events:none;background:var(--ink);color:#fff;border-radius:1mm;padding:1.8mm 2.4mm;
+    font:500 8.5pt/1.45 'IBM Plex Mono',monospace;white-space:nowrap;font-variant-numeric:tabular-nums;transform:translate(-50%,-100%);z-index:2}
+  .bal-tip i{display:inline-block;width:2.4mm;height:2.4mm;border-radius:50%;margin-right:1.4mm;vertical-align:-.2mm}
+  .bal-hist .regrow .chips{font:700 9pt/1.2 'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums;text-align:right;display:block}
+  .bal-tiles .tile .v{font-size:14pt}
+  .bal-hist .up{color:var(--ok)} .bal-hist .down{color:var(--warn)}
+  .bal-det{padding:3mm 1mm 4mm;border-bottom:1px solid var(--line);background:var(--paper-2);font-size:10pt}
+  .bal-det table{width:100%;border-collapse:collapse;margin-bottom:3mm}
+  .bal-det td{padding:1.2mm 1mm;border-bottom:1px dashed var(--line)}
+  .bal-det td.num{text-align:right;font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums}
+  .bal-det tr.t td{font-weight:700;border-bottom:none}
+  @media (max-width:480px){ .bal-row{grid-template-columns:1fr 26mm auto 7mm} .bal-row.pas{grid-template-columns:1fr 26mm 7mm} .bal-res{grid-template-columns:1fr} }
 </style>
 </head>
 <body>
@@ -220,6 +264,7 @@
         <button class="tab" role="tab" data-tab="stock" aria-selected="false">Stock</button>
         <button class="tab" role="tab" data-tab="mise" aria-selected="false">Mise and Please</button>
         <button class="tab" role="tab" data-tab="tareas" aria-selected="false">Tareas del día</button>
+        <button class="tab" role="tab" data-tab="balance" aria-selected="false">Balance</button>
         <button class="tab" role="tab" data-tab="listas" aria-selected="false">⚙ Listas</button>
       </div>
       <div style="display:flex;align-items:center;gap:2mm">
@@ -315,8 +360,8 @@ $("pin").addEventListener("keydown", function(e){ if(e.key === "Enter") tryPin()
 
 /* ---------- pestañas y carga ---------- */
 var TAB = "protocolos";
-var DATA = { protocolos:null, stock:null, mise:null };
-var ERR = { protocolos:null, stock:null, mise:null };
+var DATA = { protocolos:null, stock:null, mise:null, balance:null };
+var ERR = { protocolos:null, stock:null, mise:null, balance:null };
 var OPEN = {};   // filas desplegadas
 
 document.querySelectorAll(".tab").forEach(function(b){
@@ -335,10 +380,10 @@ function openPanel(){
 }
 
 async function loadAll(){
-  DATA = { protocolos:null, stock:null, mise:null };
-  ERR = { protocolos:null, stock:null, mise:null };
+  DATA = { protocolos:null, stock:null, mise:null, balance:null };
+  ERR = { protocolos:null, stock:null, mise:null, balance:null };
   render();
-  await Promise.all([loadProtocolos(), loadStock(), loadMise()]);
+  await Promise.all([loadProtocolos(), loadStock(), loadMise(), loadBalance()]);
   $("upd").textContent = "Actualizado " + hora(new Date().toISOString());
   render();
 }
@@ -388,6 +433,7 @@ function render(){
   if(TAB === "listas"){ mostrarListas(); return; }
   var pane = $("pane"); pane.innerHTML = "";
   var fuente = TAB === "tareas" ? "mise" : TAB;
+  if(TAB === "balance" && ERR.balance === "sin-tabla"){ renderBalanceSinTabla(pane); return; }
   if(ERR[fuente]){
     pane.appendChild(el("div", { cls:"aviso" }, el("b", { text:"No se pudieron cargar los datos. " }),
       "Revisá la conexión y tocá Actualizar. (" + ERR[fuente] + ")"));
@@ -396,6 +442,7 @@ function render(){
   if(DATA[fuente] === null){ pane.appendChild(el("div", { cls:"empty", text:"Cargando…" })); return; }
   if(TAB === "protocolos") renderProtocolos(pane);
   else if(TAB === "stock") renderStock(pane);
+  else if(TAB === "balance") renderBalance(pane);
   else renderMise(pane, TAB === "tareas" ? "tarea" : "produccion");
 }
 
@@ -1039,6 +1086,295 @@ $('lp-save').addEventListener('click', async function(){
 
 
 })();
+
+/* ============ Balance semanal ============
+   Tabla balances (migración 013): una fila por fecha, activos/pasivos en jsonb.
+   Activo con cobrar=true (tarjetas, apps) suma al total pero no al "líquido".
+   Total = activos − pasivos · Líquido = activos disponibles − pasivos. */
+var BAL_COL = { neto:"#1f4e96", liq:"#d07a2a" };
+var BAL_DEF_ACT = [["Itaú",false],["Mercado Pago",false],["Efectivo en caja",false],["Efectivo fuera de caja",false],["A cobrar Fiserv",true],["A cobrar PedidosYa",true]];
+var BAL = { form:null, open:{}, msg:"", msgErr:false, guardando:false };
+
+async function loadBalance(){
+  try{
+    var url = SUPABASE_URL.replace(/\/+$/, "") + "/rest/v1/balances?select=*&order=fecha.desc&limit=200";
+    var res = await fetch(url, { headers:{ apikey:SUPABASE_ANON, Authorization:"Bearer " + SUPABASE_ANON } });
+    if(res.status === 404){ ERR.balance = "sin-tabla"; return; }
+    if(!res.ok){
+      var t = ""; try{ t = await res.text(); }catch(e){}
+      if(/balances/.test(t) && /(does not exist|schema cache|PGRST205|42P01)/.test(t)){ ERR.balance = "sin-tabla"; return; }
+      throw new Error("balances: " + res.status);
+    }
+    DATA.balance = await res.json();
+  }catch(e){ ERR.balance = e.message; }
+}
+
+function montoDe(v){
+  if(typeof v === "number") return v;
+  var s = String(v == null ? "" : v).replace(/[\s$]/g, "");
+  if(!s) return 0;
+  if(s.indexOf(",") >= 0 && s.indexOf(".") >= 0){
+    if(s.lastIndexOf(",") > s.lastIndexOf(".")) s = s.replace(/\./g, "").replace(",", ".");
+    else s = s.replace(/,/g, "");
+  } else s = s.replace(",", ".");
+  var n = parseFloat(s); return isNaN(n) ? 0 : n;
+}
+function plata(n){ return "$ " + (Math.round(n * 100) / 100).toLocaleString("es-UY", { minimumFractionDigits:2, maximumFractionDigits:2 }); }
+function plataCorta(n){ var a = Math.abs(n); if(a >= 1e6) return (n / 1e6).toLocaleString("es-UY", { maximumFractionDigits:1 }) + " M"; if(a >= 1e3) return Math.round(n / 1e3) + " k"; return String(Math.round(n)); }
+function balTotales(b){
+  var act = 0, disp = 0, pas = 0;
+  (b.activos || []).forEach(function(a){ var m = montoDe(a.monto); act += m; if(!a.cobrar) disp += m; });
+  (b.pasivos || []).forEach(function(p){ pas += montoDe(p.monto); });
+  return { act:act, disp:disp, cobrar:act - disp, pas:pas, neto:act - pas, liq:disp - pas };
+}
+
+function balFormNuevo(){
+  var ult = (DATA.balance || [])[0];
+  var act = ult && ult.activos && ult.activos.length ? ult.activos.map(function(a){ return { nombre:a.nombre, monto:"", cobrar:!!a.cobrar, prev:a.monto }; })
+          : BAL_DEF_ACT.map(function(d){ return { nombre:d[0], monto:"", cobrar:d[1] }; });
+  var pas = ult && ult.pasivos && ult.pasivos.length ? ult.pasivos.map(function(p){ return { nombre:p.nombre, monto:"", prev:p.monto }; })
+          : [{ nombre:"", monto:"" }];
+  return { id:null, fecha:hoyISO(), activos:act, pasivos:pas, nota:"" };
+}
+function balFormDe(b){
+  return { id:b.id, fecha:String(b.fecha).slice(0,10),
+    activos:(b.activos || []).map(function(a){ return { nombre:a.nombre || "", monto:String(a.monto), cobrar:!!a.cobrar }; }),
+    pasivos:(b.pasivos || []).map(function(p){ return { nombre:p.nombre || "", monto:String(p.monto) }; }),
+    nota:b.nota || "" };
+}
+
+function renderBalanceSinTabla(pane){
+  pane.appendChild(el("div", { cls:"aviso" }, el("b", { text:"Falta crear la tabla de balances. " }),
+    "Hay que correr una vez supabase/013_balances.sql en Supabase → SQL Editor y después tocar Actualizar."));
+}
+
+function renderBalance(pane){
+  var lista = DATA.balance || [];
+  if(!BAL.form) BAL.form = balFormNuevo();
+  var cont = el("div");
+  pane.appendChild(cont);
+  // si la fecha elegida ya tiene balance guardado y estamos en "nuevo", avisar
+  var tl = lista.map(function(b){ return balTotales(b); });
+  if(lista.length){
+    var u = tl[0], ant = tl[1];
+    cont.appendChild(el("div", { cls:"tiles bal-tiles" },
+      tile("Total", plata(u.neto), null, ant ? difTxt(u.neto - ant.neto) : fechaLarga(lista[0].fecha)),
+      tile("Líquido", plata(u.liq), null, ant ? difTxt(u.liq - ant.liq) : "sin lo a cobrar"),
+      tile("Pasivos", plata(u.pas), null, "al " + ddmm(lista[0].fecha))));
+  }
+  cont.appendChild(el("h2", { cls:"sec", text: BAL.form.id ? "Editando balance del " + fechaLarga(BAL.form.fecha) : "Nuevo balance" }));
+  cont.appendChild(balFormEl());
+  cont.appendChild(el("h2", { cls:"sec", text:"Tendencia" }));
+  cont.appendChild(balChart(lista.slice().reverse()));
+  cont.appendChild(el("h2", { cls:"sec", text:"Registro" }));
+  cont.appendChild(balHist(lista, tl));
+}
+function difTxt(d){ if(Math.abs(d) < 0.005) return "igual que el anterior"; return (d > 0 ? "▲ " : "▼ ") + plata(Math.abs(d)) + " vs anterior"; }
+
+function balFormEl(){
+  var F = BAL.form;
+  var box = el("div", { cls:"bal-form" });
+  var fecha = el("input", { cls:"bal-in", type:"date", value:F.fecha, "aria-label":"Fecha del balance" });
+  fecha.addEventListener("change", function(){ F.fecha = fecha.value; });
+  var top = el("div", { cls:"bal-top" }, el("label", { text:"Fecha" }), fecha);
+  if(F.id){ top.appendChild(el("button", { cls:"btn ghost", type:"button", text:"Cancelar edición",
+    onClick:function(){ BAL.form = balFormNuevo(); BAL.msg = ""; render(); } })); }
+  box.appendChild(top);
+
+  var sumA = el("b"), sumP = el("b"), resN = el("b"), resL = el("b"), sumC = el("span", { cls:"muted" });
+  function totales(){
+    var t = balTotales(F);
+    sumA.textContent = plata(t.act); sumP.textContent = plata(t.pas);
+    sumC.textContent = t.cobrar ? "a cobrar " + plata(t.cobrar) : "";
+    resN.textContent = plata(t.neto); resL.textContent = plata(t.liq);
+  }
+  function filas(arr, esPas){
+    var col = el("div");
+    col.appendChild(el("div", { cls:"bal-h" + (esPas ? " pas" : ""), text: esPas ? "Pasivos (lo que se debe)" : "Activos" }));
+    arr.forEach(function(r, i){
+      var nom = el("input", { cls:"bal-in", type:"text", value:r.nombre, placeholder: esPas ? "A quién / qué" : "Cuenta", "aria-label":"Nombre" });
+      nom.addEventListener("input", function(){ r.nombre = nom.value; });
+      var m = el("input", { cls:"bal-in m", type:"text", inputmode:"decimal", value:r.monto,
+        placeholder: r.prev != null ? String(r.prev) : "0", "aria-label":"Monto" + (r.nombre ? " " + r.nombre : "") });
+      m.addEventListener("input", function(){ r.monto = m.value; totales(); });
+      var x = el("button", { cls:"bal-x", type:"button", title:"Quitar fila", text:"×",
+        onClick:function(){ arr.splice(i, 1); render(); } });
+      var row = el("div", { cls:"bal-row" + (esPas ? " pas" : "") }, nom, m);
+      if(!esPas){
+        var ck = el("input", { type:"checkbox" }); ck.checked = !!r.cobrar;
+        ck.addEventListener("change", function(){ r.cobrar = ck.checked; totales(); });
+        row.appendChild(el("label", { cls:"cob", title:"Plata a cobrar: no cuenta para el líquido" }, ck, "a cobrar"));
+      }
+      row.appendChild(x);
+      col.appendChild(row);
+    });
+    col.appendChild(el("button", { cls:"bal-add", type:"button", text:"+ " + (esPas ? "Pasivo" : "Activo"),
+      onClick:function(){ arr.push(esPas ? { nombre:"", monto:"" } : { nombre:"", monto:"", cobrar:false }); render(); } }));
+    col.appendChild(el("div", { cls:"bal-sum" }, el("span", {}, "Total ", esPas ? null : sumC), esPas ? sumP : sumA));
+    return col;
+  }
+  box.appendChild(el("div", { cls:"bal-cols" }, filas(F.activos, false), filas(F.pasivos, true)));
+  box.appendChild(el("div", { cls:"bal-res" },
+    el("div", {}, el("span", { text:"Total (activos − pasivos)" }), resN),
+    el("div", {}, el("span", { text:"Líquido pagando pasivos" }), resL)));
+  var nota = el("input", { cls:"bal-in", type:"text", value:F.nota, placeholder:"Nota (opcional)", style:"width:100%;margin-top:3mm", "aria-label":"Nota" });
+  nota.addEventListener("input", function(){ F.nota = nota.value; });
+  box.appendChild(nota);
+  var hayPrev = F.activos.concat(F.pasivos).some(function(r){ return r.prev != null && r.monto === ""; });
+  var act = el("div", { cls:"bal-act" }, el("span", { cls:"bal-msg" + (BAL.msgErr ? " err" : ""), text:BAL.msg }));
+  if(hayPrev) act.appendChild(el("button", { cls:"btn ghost", type:"button", text:"Repetir montos anteriores",
+    onClick:function(){ F.activos.concat(F.pasivos).forEach(function(r){ if(r.prev != null && r.monto === "") r.monto = String(r.prev); }); render(); } }));
+  var g = el("button", { cls:"btn", type:"button", text: BAL.guardando ? "Guardando…" : "Guardar balance", onClick:balGuardar });
+  if(BAL.guardando) g.disabled = true;
+  act.appendChild(g);
+  box.appendChild(act);
+  totales();
+  return box;
+}
+
+async function balGuardar(){
+  var F = BAL.form;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(F.fecha || "")){ BAL.msg = "Elegí la fecha."; BAL.msgErr = true; render(); return; }
+  var limpia = function(arr, esPas){
+    return arr.filter(function(r){ return espaciosB(r.nombre) || String(r.monto).trim() !== ""; })
+      .map(function(r){ var o = { nombre:espaciosB(r.nombre) || (esPas ? "Pasivo" : "Activo"), monto:Math.round(montoDe(r.monto) * 100) / 100 };
+        if(!esPas) o.cobrar = !!r.cobrar; return o; });
+  };
+  var cuerpo = { fecha:F.fecha, activos:limpia(F.activos, false), pasivos:limpia(F.pasivos, true), nota:espaciosB(F.nota) || null, updated_at:new Date().toISOString() };
+  if(!cuerpo.activos.length && !cuerpo.pasivos.length){ BAL.msg = "No hay montos para guardar."; BAL.msgErr = true; render(); return; }
+  var mismo = (DATA.balance || []).filter(function(b){ return String(b.fecha).slice(0,10) === F.fecha; })[0];
+  if(mismo && mismo.id !== F.id && !confirm("Ya hay un balance del " + fechaLarga(F.fecha) + ". ¿Reemplazarlo?")) return;
+  var id = mismo ? mismo.id : F.id;
+  BAL.guardando = true; BAL.msg = ""; render();
+  try{
+    var base = SUPABASE_URL.replace(/\/+$/, "") + "/rest/v1/balances";
+    var h = { apikey:SUPABASE_ANON, Authorization:"Bearer " + SUPABASE_ANON, "Content-Type":"application/json", Prefer:"return=minimal" };
+    var res = id ? await fetch(base + "?id=eq." + id, { method:"PATCH", headers:h, body:JSON.stringify(cuerpo) })
+                 : await fetch(base, { method:"POST", headers:h, body:JSON.stringify(cuerpo) });
+    if(!res.ok){ var t = ""; try{ t = (await res.json()).message || ""; }catch(e){} throw new Error(res.status + (t ? " " + t : "")); }
+    if(F.id && mismo && mismo.id !== F.id){ await fetch(base + "?id=eq." + F.id, { method:"DELETE", headers:h }); }
+    await loadBalance();
+    BAL.form = balFormNuevo(); BAL.msg = "✓ Guardado el balance del " + fechaLarga(cuerpo.fecha); BAL.msgErr = false;
+    toast("Balance guardado");
+  }catch(e){ BAL.msg = "No se pudo guardar: " + e.message; BAL.msgErr = true; }
+  BAL.guardando = false; render();
+}
+function espaciosB(v){ return String(v == null ? "" : v).replace(/\s+/g, " ").trim(); }
+
+async function balBorrar(b){
+  if(!confirm("¿Borrar el balance del " + fechaLarga(b.fecha) + "?")) return;
+  try{
+    var res = await fetch(SUPABASE_URL.replace(/\/+$/, "") + "/rest/v1/balances?id=eq." + b.id,
+      { method:"DELETE", headers:{ apikey:SUPABASE_ANON, Authorization:"Bearer " + SUPABASE_ANON } });
+    if(!res.ok) throw new Error(res.status);
+    await loadBalance(); if(BAL.form && BAL.form.id === b.id) BAL.form = balFormNuevo();
+    toast("Balance borrado"); render();
+  }catch(e){ toast("No se pudo borrar (" + e.message + ")"); }
+}
+
+/* gráfico de tendencia: Total y Líquido por fecha (SVG, una sola escala) */
+function balChart(asc){
+  var box = el("div", { cls:"bal-chart" });
+  if(asc.length < 2){
+    box.appendChild(el("div", { cls:"empty", text: asc.length ? "Con el próximo balance aparece la línea de tendencia." : "Todavía no hay balances guardados." }));
+    return box;
+  }
+  var S = [ { k:"neto", nombre:"Total", col:BAL_COL.neto }, { k:"liq", nombre:"Líquido", col:BAL_COL.liq } ];
+  var leg = el("div", { cls:"bal-leg" }); box.appendChild(leg);
+  S.forEach(function(s){ var i = el("i"); i.style.background = s.col; leg.appendChild(el("span", {}, i, s.nombre)); });
+  var pts = asc.map(function(b){ var t = balTotales(b); return { f:String(b.fecha).slice(0,10), neto:t.neto, liq:t.liq, pas:t.pas }; });
+  var W = Math.max(300, Math.min(760, ($("pane").clientWidth || 700) - 26)), H = W < 500 ? 220 : 250, L = 48, R = 68, T = 12, B = 26;
+  var vals = []; pts.forEach(function(p){ vals.push(p.neto, p.liq); });
+  var mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals);
+  if(mn > 0) mn = 0; if(mx === mn) mx = mn + 1;
+  var paso = Math.pow(10, Math.floor(Math.log10((mx - mn) / 4))); var cand = [1,2,2.5,5,10];
+  for(var ci = 0; ci < cand.length; ci++){ if((mx - mn) / (cand[ci] * paso) <= 5){ paso = cand[ci] * paso; break; } }
+  mn = Math.floor(mn / paso) * paso; mx = Math.ceil(mx / paso) * paso;
+  var x = function(i){ return L + (W - L - R) * (pts.length === 1 ? .5 : i / (pts.length - 1)); };
+  var y = function(v){ return T + (H - T - B) * (1 - (v - mn) / (mx - mn)); };
+  var NS = "http://www.w3.org/2000/svg";
+  function s(tag, at, txt){ var n = document.createElementNS(NS, tag); for(var k in at) n.setAttribute(k, at[k]); if(txt != null) n.textContent = txt; return n; }
+  var svg = s("svg", { viewBox:"0 0 " + W + " " + H, role:"img", "aria-label":"Tendencia del total y del líquido por fecha" });
+  for(var v = mn; v <= mx + paso / 2; v += paso){
+    svg.appendChild(s("line", { x1:L, x2:W - R, y1:y(v), y2:y(v), stroke: v === 0 ? "#c9c0b0" : "#eee8dd", "stroke-width":1 }));
+    svg.appendChild(s("text", { x:L - 6, y:y(v) + 3.5, "text-anchor":"end", "font-size":10, fill:"#6b6459", "font-family":"IBM Plex Mono, monospace" }, plataCorta(v)));
+  }
+  var cada = Math.max(1, Math.ceil(pts.length / 8));
+  pts.forEach(function(p, i){
+    if(i % cada === 0 || i === pts.length - 1)
+      svg.appendChild(s("text", { x:x(i), y:H - 8, "text-anchor":"middle", "font-size":10, fill:"#6b6459", "font-family":"IBM Plex Mono, monospace" }, ddmm(p.f)));
+  });
+  S.forEach(function(se){
+    var d = pts.map(function(p, i){ return (i ? "L" : "M") + x(i).toFixed(1) + "," + y(p[se.k]).toFixed(1); }).join("");
+    svg.appendChild(s("path", { d:d, fill:"none", stroke:se.col, "stroke-width":2, "stroke-linejoin":"round", "stroke-linecap":"round" }));
+    var last = pts[pts.length - 1];
+    svg.appendChild(s("circle", { cx:x(pts.length - 1), cy:y(last[se.k]), r:4, fill:se.col, stroke:"#fff", "stroke-width":2 }));
+  });
+  // etiquetas directas al final (separadas si se pisan)
+  var ly = S.map(function(se){ return y(pts[pts.length - 1][se.k]) + 3.5; });
+  if(Math.abs(ly[0] - ly[1]) < 13){ var mid = (ly[0] + ly[1]) / 2, up = ly[0] <= ly[1] ? 0 : 1; ly[up] = mid - 6.5; ly[1 - up] = mid + 6.5; }
+  S.forEach(function(se, k){ svg.appendChild(s("text", { x:W - R + 8, y:ly[k], "font-size":10.5, "font-weight":700, fill:"#1c1a17", "font-family":"IBM Plex Mono, monospace" }, se.nombre)); });
+  // capa de hover: línea guía + tooltip
+  var guia = s("line", { y1:T, y2:H - B, stroke:"#6b6459", "stroke-width":1, "stroke-dasharray":"3 3", visibility:"hidden" });
+  svg.appendChild(guia);
+  var marcas = S.map(function(se){ var c = s("circle", { r:4.5, fill:se.col, stroke:"#fff", "stroke-width":2, visibility:"hidden" }); svg.appendChild(c); return c; });
+  var hit = s("rect", { x:L, y:T, width:W - L - R, height:H - T - B, fill:"transparent", style:"cursor:crosshair" });
+  svg.appendChild(hit);
+  var tip = el("div", { cls:"bal-tip", hidden:"" });
+  function mover(ev){
+    var r = svg.getBoundingClientRect(); var cx = (ev.clientX - r.left) / r.width * W;
+    var i = Math.round((cx - L) / (W - L - R) * (pts.length - 1)); i = Math.max(0, Math.min(pts.length - 1, i));
+    var p = pts[i], px = x(i);
+    guia.setAttribute("x1", px); guia.setAttribute("x2", px); guia.setAttribute("visibility", "visible");
+    marcas.forEach(function(c, k){ c.setAttribute("cx", px); c.setAttribute("cy", y(p[S[k].k])); c.setAttribute("visibility", "visible"); });
+    tip.innerHTML = "";
+    tip.appendChild(el("div", { text:fechaLarga(p.f) }));
+    S.forEach(function(se){ var i2 = el("i"); i2.style.background = se.col; tip.appendChild(el("div", {}, i2, se.nombre + " " + plata(p[se.k]))); });
+    tip.appendChild(el("div", { text:"Pasivos " + plata(p.pas) }));
+    tip.hidden = false;
+    var bx = box.getBoundingClientRect();
+    var left = r.left - bx.left + px / W * r.width; left = Math.max(80, Math.min(bx.width - 80, left));
+    tip.style.left = left + "px"; tip.style.top = (r.top - bx.top + Math.min(y(p.neto), y(p.liq)) / H * r.height - 8) + "px";
+  }
+  function salir(){ guia.setAttribute("visibility", "hidden"); marcas.forEach(function(c){ c.setAttribute("visibility", "hidden"); }); tip.hidden = true; }
+  hit.addEventListener("pointermove", mover); hit.addEventListener("pointerdown", mover); hit.addEventListener("pointerleave", salir);
+  box.appendChild(svg); box.appendChild(tip);
+  return box;
+}
+
+function balHist(lista, tl){
+  var wrap = el("div", { cls:"list bal-hist" });
+  if(!lista.length){ wrap.appendChild(el("div", { cls:"empty", text:"Sin balances todavía." })); return wrap; }
+  lista.forEach(function(b, i){
+    var t = tl[i], ant = tl[i + 1];
+    var dif = ant ? t.neto - ant.neto : null;
+    var row = el("button", { cls:"regrow", type:"button", "aria-expanded":String(!!BAL.open[b.id]) },
+      el("div", { cls:"rd" }, el("div", { cls:"rf", text:diaCorto(String(b.fecha).slice(0,10)) + " " + fechaLarga(b.fecha) }),
+        el("div", { cls:"rt", text:"Líquido " + plata(t.liq) + " · pasivos " + plata(t.pas) })),
+      el("div", { cls:"chips" }, el("div", { text:plata(t.neto) }),
+        dif == null ? null : el("div", { cls: dif >= 0 ? "up" : "down", text:(dif >= 0 ? "▲ " : "▼ ") + plata(Math.abs(dif)) })),
+      el("span", { cls:"chev", text: BAL.open[b.id] ? "▾" : "›" }));
+    row.addEventListener("click", function(){ BAL.open[b.id] = !BAL.open[b.id]; render(); });
+    wrap.appendChild(row);
+    if(BAL.open[b.id]){
+      var det = el("div", { cls:"bal-det" });
+      var tb = el("table");
+      tb.appendChild(el("tr", { cls:"t" }, el("td", { text:"Activos" }), el("td", { cls:"num", text:plata(t.act) })));
+      (b.activos || []).forEach(function(a){ tb.appendChild(el("tr", {}, el("td", {}, a.nombre, a.cobrar ? el("span", { cls:"muted", text:" · a cobrar" }) : null), el("td", { cls:"num", text:plata(montoDe(a.monto)) }))); });
+      tb.appendChild(el("tr", { cls:"t" }, el("td", { text:"Pasivos" }), el("td", { cls:"num", text:plata(t.pas) })));
+      (b.pasivos || []).forEach(function(p){ tb.appendChild(el("tr", {}, el("td", { text:p.nombre }), el("td", { cls:"num", text:plata(montoDe(p.monto)) }))); });
+      tb.appendChild(el("tr", { cls:"t" }, el("td", { text:"Total" }), el("td", { cls:"num", text:plata(t.neto) })));
+      tb.appendChild(el("tr", { cls:"t" }, el("td", { text:"Líquido pagando pasivos" }), el("td", { cls:"num", text:plata(t.liq) })));
+      det.appendChild(tb);
+      if(b.nota) det.appendChild(el("div", { cls:"nota", text:b.nota }));
+      det.appendChild(el("div", { cls:"bal-act" },
+        el("button", { cls:"btn ghost", type:"button", text:"Borrar", onClick:function(){ balBorrar(b); } }),
+        el("button", { cls:"btn", type:"button", text:"Editar", onClick:function(){ BAL.form = balFormDe(b); BAL.msg = ""; render(); window.scrollTo({ top:0, behavior:"smooth" }); } })));
+      wrap.appendChild(det);
+    }
+  });
+  return wrap;
+}
 
 /* ---------- arranque ---------- */
 if(unlocked()) openPanel(); else setTimeout(function(){ try{ $("pin").focus(); }catch(e){} }, 50);
