@@ -354,6 +354,11 @@ body.rowdrag, body.rowdrag *{ cursor:grabbing !important; user-select:none !impo
 #cfg-body .grid td.numtd{width:80px}
 #cfg-body .grid td.numtd input.cell{min-width:60px}
 .cfg-export{ margin-top:10px; }
+/* al pasar el mouse por una fila, se colorea levemente de celeste (todas las tablas; solo con mouse) */
+@media (hover:hover){
+  .grid tbody tr:hover td, .grid tbody tr:hover td.rownum,
+  table.stock tbody tr:hover td{ background:#e6f0fb; }
+}
 </style>
 </head>
 <body>
