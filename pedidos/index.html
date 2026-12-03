@@ -363,6 +363,14 @@ body.rowdrag, body.rowdrag *{ cursor:grabbing !important; user-select:none !impo
 .grid tbody tr.lp-arming td, .grid tbody tr.lp-arming td.rownum{ background:#c9dcf3; transition:background .5s linear; }
 /* filas marcadas con clic derecho (se mueven juntas) */
 .grid tbody tr.sel td, .grid tbody tr.sel td.rownum{ background:#bcd4f1; }
+/* color de categoría: punto en la celda y paleta en el desplegable */
+.selcell .catdot{width:10px;height:10px;border-radius:50%;flex:none;border:1px solid rgba(28,26,23,.18)}
+.selcell .catdot + .cv{flex:1}
+.opt .oi.sw{width:20px;height:20px;padding:0;border-radius:50%;border:1px solid rgba(28,26,23,.25)}
+.opt.add .ov{color:var(--green);font-weight:700}
+.palette{display:flex;flex-wrap:wrap;gap:8px;padding:6px 12px 10px 40px}
+.palette .pcol{width:26px;height:26px;border-radius:50%;border:1px solid rgba(28,26,23,.2);cursor:pointer;padding:0;font-size:12px;color:var(--ink-soft);background:#fff}
+.palette .pcol.on{outline:2px solid var(--green);outline-offset:2px}
 </style>
 </head>
 <body>
@@ -708,6 +716,24 @@ async function loadItems(){
     }
     items=rows; offline=false;
   }catch(e){ items=seedClone(); offline=true; }
+  await loadCatColors();
+}
+/* color de cada categoría (014: stock_categorias). Si la tabla no está, quedan sin color. */
+let CAT_COLORS={};
+const CAT_PALETTE=["#f4d7cf","#f7e6bf","#dbeccf","#cfe6e1","#d3e3f4","#dcd6f1","#f2d4e3","#e6dccd","#e0e0e0"];
+async function loadCatColors(){
+  if(!SB_ON || offline) return;
+  try{ const rows=(await sb("GET","stock_categorias",{query:"select=nombre,color"}))||[];
+    CAT_COLORS={}; rows.forEach(x=>{ if(x.color) CAT_COLORS[x.nombre]=x.color; }); }catch(e){}
+}
+async function saveCatColors(colors){
+  const used=new Set(CFG_ROWS.map(r=>(r.categoria||"").trim()).filter(Boolean));
+  const keep={}; Object.keys(colors).forEach(k=>{ if(colors[k] && used.has(k)) keep[k]=colors[k]; });
+  CAT_COLORS=keep;
+  if(!SB_ON || offline) return;
+  await sb("DELETE","stock_categorias",{query:"nombre=not.is.null"});
+  const body=Object.keys(keep).map(k=>({ nombre:k, color:keep[k], updated_at:new Date().toISOString() }));
+  if(body.length) await sb("POST","stock_categorias",{ body });
 }
 async function saveConfig(rows){
   const clean = rows.map((r,i)=>({ categoria:r.categoria||"", proveedor:r.proveedor||"", item:(r.item||"").trim(),
@@ -1211,7 +1237,7 @@ const CFG_COLUMNS = [
   { key:"cantidad_minima", label:"Pedir con", type:"num" },
   { key:"ideal", label:"Llenar hasta", type:"num" }
 ];
-let CFG_ROWS=[], CFG_FILTERS={}, CFG_MSG="", _pendingFocus=null;
+let CFG_ROWS=[], CFG_FILTERS={}, CFG_MSG="", _pendingFocus=null, CFG_CAT_COLORS={};
 
 function showConfig(){
   show("config"); $("phase").textContent="Configuración"; $("counter").innerHTML="&nbsp;";
@@ -1223,7 +1249,7 @@ function openCfg(){
   $("pinpad").classList.add("hidden"); $("cfg-body").classList.remove("hidden");
   CFG_ROWS = items.map(it=>({ categoria:it.categoria||"", proveedor:it.proveedor||"", item:it.item||"",
     paquete:it.paquete||"", unidad:normUnidad(it.unidad)||(it.tipo==="gramos"?"g":""), por_paquete:porPaq(it), cantidad_minima:num(it.cantidad_minima), ideal:num(it.ideal) }));
-  CFG_FILTERS={}; CFG_MSG=""; CFG_SEL.clear(); renderCfg();
+  CFG_FILTERS={}; CFG_MSG=""; CFG_SEL.clear(); CFG_CAT_COLORS={...CAT_COLORS}; renderCfg();
 }
 /* ---- # de cada fila: tocar = menú (agregar arriba/abajo), arrastrar = mover (estándar de tablas, igual que Mise
    y Protocolos: los números quedan fijos y una línea marca dónde cae la fila). Al guardar, position = orden de CFG_ROWS. ---- */
@@ -1387,10 +1413,13 @@ function renderCfg(){
       if(c.type==="select"){
         const v=r[c.key]||"";
         const cell=el("button",{cls:"selcell"},
+          ...(c.key==="categoria" && v ? [el("span",{cls:"catdot",style:"background:"+(CFG_CAT_COLORS[v]||"transparent")})] : []),
           el("span",{cls:"cv"+(v?"":" empty"),text: c.key==="unidad" ? (v==="g"?"g (se pesa)":(v||"= lo que se compra")) : (v || (c.allowEmpty?"(ninguno)":"Elegí…"))}),
           el("span",{cls:"car",text:"▾"}));
         cell.addEventListener("click",e=>{ e.stopPropagation(); openSelect(c,idx,cell); });
-        tr.appendChild(el("td",{}, cell));
+        const td=el("td",{}, cell);
+        if(c.key==="categoria" && v && CFG_CAT_COLORS[v]) td.style.boxShadow="inset 4px 0 0 "+CFG_CAT_COLORS[v];
+        tr.appendChild(td);
       } else if(c.type==="tipo"){   // dos opciones: tocá para cambiar
         const g=tipoOf(r)==="gramos";
         const cell=el("button",{cls:"tipocell"+(g?" g":""),text:g?"gramos":"unidades"});
@@ -1441,7 +1470,8 @@ function renderCfg(){
   const cancel=el("button",{cls:"cfgbtn",text:"Cancelar"}); cancel.addEventListener("click",()=>show("home"));
   const save=el("button",{cls:"cfgbtn save",text:"Guardar cambios"});
   save.addEventListener("click",async ()=>{ save.disabled=true; save.textContent="Guardando…"; CFG_MSG="";
-    try{ await saveConfig(CFG_ROWS); toast(offline?"Guardado local (sin nube)":"Configuración guardada"); show("home"); }
+    try{ await saveConfig(CFG_ROWS);
+      try{ await saveCatColors(CFG_CAT_COLORS); }catch(e){ toast("Ítems guardados, pero no los colores (¿falta la tabla de categorías?)"); } toast(offline?"Guardado local (sin nube)":"Configuración guardada"); show("home"); }
     catch(e){ CFG_MSG="No se pudo guardar: "+e.message; save.disabled=false; save.textContent="Guardar cambios"; renderCfg(); } });
   const foot=el("div",{cls:"cfg-foot"}, cancel, save);
 
@@ -1494,38 +1524,57 @@ function openFilterPop(values, current, apply, anchor){
 
 /* desplegable editable de una celda (Categoría / Proveedor) */
 function openSelect(col, idx, anchor){
-  const key=col.key; const cur=cfgVal(CFG_ROWS[idx],key); let editing=null;
+  const key=col.key; const cur=cfgVal(CFG_ROWS[idx],key); let editing=null, painting=null;
+  const isCat = key==="categoria";
   const list=el("div",{cls:"olist"});
+  const sinTilde=t=>(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+  // buscador arriba: filtra la lista; si lo escrito no existe, ofrece agregarlo
+  const q=el("input",{type:"text",placeholder:"Buscar o agregar "+col.label.toLowerCase()+"…"}); noBubble(q);
+  function pick(v){ CFG_ROWS[idx][key]=v; closePopovers(); renderCfg(); }
   function renameTo(oldV,newV){ const t=(newV||"").trim();
-    if(t&&t!==oldV){ CFG_ROWS.forEach(r=>{ if(cfgVal(r,key)===oldV) r[key]=t; }); }
+    if(t&&t!==oldV){ CFG_ROWS.forEach(r=>{ if(cfgVal(r,key)===oldV) r[key]=t; });
+      if(isCat && CFG_CAT_COLORS[oldV]){ CFG_CAT_COLORS[t]=CFG_CAT_COLORS[oldV]; delete CFG_CAT_COLORS[oldV]; } }
     editing=null; renderCfg(); closePopovers(); }
+  function allVals(){ const vals=uniqueValues(key).filter(v=>v!==""); if(key==="unidad" && vals.indexOf("g")<0) vals.unshift("g"); return vals; }
+  function matches(){ const t=sinTilde(q.value); return allVals().filter(v=>!t || sinTilde(v).includes(t)); }
   function repaint(){ list.innerHTML="";
-    if(col.allowEmpty){ list.appendChild(el("div",{cls:"opt"},
-      el("span",{cls:"ov none"+((cur===""||cur==null)?" cur":""),text:"(ninguno)",
-        onClick:()=>{ CFG_ROWS[idx][key]=""; closePopovers(); renderCfg(); }}))); }
-    const vals=uniqueValues(key).filter(v=>v!==""); if(key==="unidad" && vals.indexOf("g")<0) vals.unshift("g");   // "g" siempre a mano
+    const typed=q.value.trim(), vals=matches();
+    if(col.allowEmpty && !typed){ list.appendChild(el("div",{cls:"opt"},
+      el("span",{cls:"ov none"+((cur===""||cur==null)?" cur":""),text:"(ninguno)", onClick:()=>pick("")}))); }
+    if(!vals.length && !typed) list.appendChild(el("div",{cls:"opt"}, el("span",{cls:"ov none",text:"(vacío)"})));
     vals.forEach(v=>{
       if(editing===v){ const inp=el("input",{cls:"oedit",type:"text",value:v}); noBubble(inp);
         inp.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); renameTo(v,inp.value); } if(e.key==="Escape"){ editing=null; repaint(); } });
         const ok=el("button",{cls:"oi ok",text:"✓",onClick:e=>{ e.stopPropagation(); renameTo(v,inp.value); }});
         list.appendChild(el("div",{cls:"opt editing"}, inp, ok)); setTimeout(()=>{ try{inp.focus();inp.select();}catch(e){} },20); return; }
-      const opt=el("div",{cls:"opt"},
-        el("span",{cls:"ov"+(v===cur?" cur":""),text:v,onClick:()=>{ CFG_ROWS[idx][key]=v; closePopovers(); renderCfg(); }}),
-        el("button",{cls:"oi",text:"✎","aria-label":"Renombrar",onClick:e=>{ e.stopPropagation(); editing=v; repaint(); }}),
-        el("button",{cls:"oi del",text:"✕","aria-label":"Quitar",onClick:e=>{ e.stopPropagation();
+      const parts=[];
+      if(isCat) parts.push(el("button",{cls:"oi sw",title:"Color","aria-label":"Color de "+v,
+        style:"background:"+(CFG_CAT_COLORS[v]||"#fff"),onClick:e=>{ e.stopPropagation(); painting = painting===v?null:v; repaint(); }}));
+      parts.push(el("span",{cls:"ov"+(v===cur?" cur":""),text:v,onClick:()=>pick(v)}));
+      parts.push(el("button",{cls:"oi",text:"✎","aria-label":"Renombrar",onClick:e=>{ e.stopPropagation(); editing=v; repaint(); }}));
+      parts.push(el("button",{cls:"oi del",text:"✕","aria-label":"Quitar",onClick:e=>{ e.stopPropagation();
           confirmDialog('¿Quitar «'+v+'» de la lista? Las filas que lo usan quedarán sin '+col.label.toLowerCase()+'.',()=>{
-            CFG_ROWS.forEach(r=>{ if(cfgVal(r,key)===v) r[key]=""; }); closePopovers(); renderCfg(); },"Sí, quitar"); }})
-      );
-      list.appendChild(opt);
+            CFG_ROWS.forEach(r=>{ if(cfgVal(r,key)===v) r[key]=""; }); if(isCat) delete CFG_CAT_COLORS[v]; closePopovers(); renderCfg(); },"Sí, quitar"); }}));
+      list.appendChild(el("div",{cls:"opt"}, ...parts));
+      if(isCat && painting===v){   // paleta de colores de esa categoría
+        const pal=el("div",{cls:"palette"},
+          ...CAT_PALETTE.map(cc=>el("button",{cls:"pcol"+(CFG_CAT_COLORS[v]===cc?" on":""),style:"background:"+cc,"aria-label":"Color",
+            onClick:e=>{ e.stopPropagation(); CFG_CAT_COLORS[v]=cc; painting=null; CFG_MSG="Color cambiado. Tocá Guardar cambios."; renderCfg(); repaint(); }})),
+          el("button",{cls:"pcol none",text:"✕",title:"Sin color",onClick:e=>{ e.stopPropagation(); delete CFG_CAT_COLORS[v]; painting=null; renderCfg(); repaint(); }}));
+        list.appendChild(pal); }
     });
+    if(typed && !allVals().some(v=>sinTilde(v)===sinTilde(typed))){   // no existe: agregarla (va al final de la lista)
+      list.appendChild(el("div",{cls:"opt add"}, el("span",{cls:"ov",text:"＋ Agregar «"+typed+"»", onClick:()=>pick(typed)}))); }
   }
-  const nin=el("input",{type:"text",placeholder:"Nueva/o "+col.label.toLowerCase()+"…"}); noBubble(nin);
-  const addOne=()=>{ const t=nin.value.trim(); if(t){ CFG_ROWS[idx][key]=t; closePopovers(); renderCfg(); } };
-  nin.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); addOne(); } });
-  const addBtn=el("button",{text:"＋",onClick:addOne});
-  const inner=el("div",{}, el("div",{cls:"ptitle",text:col.label+" — tocá el nombre para elegir, ✎ renombra"}),
-    list, el("div",{cls:"newrow"}, nin, addBtn));
+  q.addEventListener("input",()=>{ editing=null; painting=null; repaint(); });
+  q.addEventListener("keydown",e=>{ if(e.key!=="Enter") return; e.preventDefault();
+    const typed=q.value.trim(); if(!typed) return;
+    const exact=allVals().find(v=>sinTilde(v)===sinTilde(typed));
+    pick(exact || typed); });   // Enter: si ya existe la elige, si no la agrega
+  const inner=el("div",{}, el("div",{cls:"ptitle",text:col.label+(isCat?" — tocá el nombre para elegir, el círculo para el color, ✎ renombra":" — tocá el nombre para elegir, ✎ renombra")}),
+    el("div",{cls:"psearch"}, q), list);
   repaint(); popoverAt(anchor,inner);
+  if(window.matchMedia && matchMedia("(hover:hover)").matches) setTimeout(()=>{ try{ q.focus(); }catch(e){} },30);   // en celular no abre el teclado solo
 }
 
 /* ---------- back contextual ---------- */
