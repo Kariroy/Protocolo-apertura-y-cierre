@@ -354,6 +354,8 @@ body.rowdrag, body.rowdrag *{ cursor:grabbing !important; user-select:none !impo
 #cfg-body .grid td.numtd{width:80px}
 #cfg-body .grid td.numtd input.cell{min-width:60px}
 .cfg-export{ margin-top:10px; }
+/* fila pintada con el color de su categoría (⚙); el celeste del mouse, el de "agarrando" y el de marcada van por encima */
+.grid tbody tr.cc td, .grid tbody tr.cc td.rownum{ background:var(--rowc); }
 /* al pasar el mouse por una fila, se colorea levemente de celeste (todas las tablas; solo con mouse) */
 @media (hover:hover){
   .grid tbody tr:hover td, .grid tbody tr:hover td.rownum,
@@ -1405,6 +1407,7 @@ function renderCfg(){
   CFG_ROWS.forEach((r,idx)=>{
     if(!rowVisible(r)) return; shown++;
     const tr=el("tr"); tr.setAttribute("data-idx", idx); armLongPress(tr, tbody); armRowSelect(tr, r);
+    const rc=CFG_CAT_COLORS[(r.categoria||"").trim()]; if(rc){ tr.classList.add("cc"); tr.style.setProperty("--rowc", rc); }   // fila del color de su categoría
     const numTd=el("td",{cls:"rownum",text:String(shown),title:"Tocá para agregar filas · arrastrá para mover"});
     numTd.addEventListener("pointerdown",e=>startRowDrag(e, tr, tbody));
     numTd.addEventListener("click",()=>{ if(Date.now()-_dragEndAt>400) openRowMenu(idx, numTd); });
@@ -1418,7 +1421,6 @@ function renderCfg(){
           el("span",{cls:"car",text:"▾"}));
         cell.addEventListener("click",e=>{ e.stopPropagation(); openSelect(c,idx,cell); });
         const td=el("td",{}, cell);
-        if(c.key==="categoria" && v && CFG_CAT_COLORS[v]) td.style.boxShadow="inset 4px 0 0 "+CFG_CAT_COLORS[v];
         tr.appendChild(td);
       } else if(c.type==="tipo"){   // dos opciones: tocá para cambiar
         const g=tipoOf(r)==="gramos";
