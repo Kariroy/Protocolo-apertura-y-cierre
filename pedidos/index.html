@@ -361,6 +361,8 @@ body.rowdrag, body.rowdrag *{ cursor:grabbing !important; user-select:none !impo
 }
 /* mientras se mantiene apretada una fila, se va marcando (a los 0,5 s queda agarrada) */
 .grid tbody tr.lp-arming td, .grid tbody tr.lp-arming td.rownum{ background:#c9dcf3; transition:background .5s linear; }
+/* filas marcadas con clic derecho (se mueven juntas) */
+.grid tbody tr.sel td, .grid tbody tr.sel td.rownum{ background:#bcd4f1; }
 </style>
 </head>
 <body>
@@ -1221,7 +1223,7 @@ function openCfg(){
   $("pinpad").classList.add("hidden"); $("cfg-body").classList.remove("hidden");
   CFG_ROWS = items.map(it=>({ categoria:it.categoria||"", proveedor:it.proveedor||"", item:it.item||"",
     paquete:it.paquete||"", unidad:normUnidad(it.unidad)||(it.tipo==="gramos"?"g":""), por_paquete:porPaq(it), cantidad_minima:num(it.cantidad_minima), ideal:num(it.ideal) }));
-  CFG_FILTERS={}; CFG_MSG=""; renderCfg();
+  CFG_FILTERS={}; CFG_MSG=""; CFG_SEL.clear(); renderCfg();
 }
 /* ---- # de cada fila: tocar = menú (agregar arriba/abajo), arrastrar = mover (estándar de tablas, igual que Mise
    y Protocolos: los números quedan fijos y una línea marca dónde cae la fila). Al guardar, position = orden de CFG_ROWS. ---- */
@@ -1235,6 +1237,10 @@ function startRowDrag(e, tr, tbody, immediate){
   const rows=Array.from(tbody.children);
   const before=rows.map(r=>+r.getAttribute("data-idx"));
   const src=rows.indexOf(tr);
+  // si la fila está marcada (clic derecho) junto con otras, se mueven todas las marcadas visibles en bloque
+  const grp = (CFG_SEL.size>1 && CFG_SEL.has(CFG_ROWS[before[src]])) ? before.map((v,i)=>i).filter(i=>CFG_SEL.has(CFG_ROWS[before[i]])) : [src];
+  function orderFor(t){ const rest=[], g=[]; before.forEach((v,i)=>{ (grp.includes(i)?g:rest).push(v); });
+    const k=before.filter((v,i)=>i<t && !grp.includes(i)).length; return [...rest.slice(0,k), ...g, ...rest.slice(k)]; }
   const x0=e.clientX, y0=e.clientY;
   let lastY=y0, lastX=x0, raf=0, dragging=false, target=src, line=null, ghost=null;
   function boundary(){ const k=rows.findIndex(r=>{ const b=r.getBoundingClientRect(); return lastY < b.top+b.height/2; }); return k<0 ? rows.length : k; }
@@ -1244,17 +1250,17 @@ function startRowDrag(e, tr, tbody, immediate){
     const ref = target<rows.length ? rows[target].getBoundingClientRect().top : rows[rows.length-1].getBoundingClientRect().bottom;
     const head = tbody.previousSibling ? tbody.previousSibling.getBoundingClientRect().bottom : wb.top;
     const y=Math.max(head, Math.min(wb.bottom, ref));
-    const noop = target===src || target===src+1;
+    const noop = orderFor(target).join()===before.join();
     line.style.cssText="left:"+wb.left+"px;width:"+wb.width+"px;top:"+(y-1.5)+"px;opacity:"+(noop?0:1);
     ghost.style.left=Math.max(8, Math.min(lastX+14, window.innerWidth-ghost.offsetWidth-8))+"px";
     ghost.style.top=Math.max(8, lastY-ghost.offsetHeight-12)+"px";
   }
   function begin(){
     dragging=true; buzz(10);
-    tr.classList.add("dragging"); document.body.classList.add("rowdrag");
+    grp.forEach(i=>rows[i].classList.add("dragging")); document.body.classList.add("rowdrag");
     const r=CFG_ROWS[+tr.getAttribute("data-idx")]||{};
     line=el("div",{cls:"dropline"});
-    ghost=el("div",{cls:"dragghost",text:String(r.item||"").trim()||"(sin nombre)"});
+    ghost=el("div",{cls:"dragghost",text: grp.length>1 ? (grp.length+" filas") : (String(r.item||"").trim()||"(sin nombre)")});
     document.body.appendChild(line); document.body.appendChild(ghost);
     document.addEventListener("touchmove",noScroll,{passive:false});   // en celular: que no scrollee mientras se arrastra
     paint(); raf=requestAnimationFrame(tick);
@@ -1281,9 +1287,8 @@ function startRowDrag(e, tr, tbody, immediate){
     _dragEndAt=Date.now(); dragging=false; cancelAnimationFrame(raf);
     line.remove(); ghost.remove(); document.body.classList.remove("rowdrag");
     document.removeEventListener("touchmove",noScroll,{passive:false});
-    if(ev.type==="pointerup" && target!==src && target!==src+1){
-      const after=before.slice(); const moved=after.splice(src,1)[0];
-      after.splice(target>src ? target-1 : target, 0, moved);
+    const after=orderFor(target);
+    if(ev.type==="pointerup" && after.join()!==before.join()){
       // las filas visibles se reacomodan en sus mismos lugares (respeta los filtros)
       const slots=before.slice().sort((a,b)=>a-b), old=CFG_ROWS.slice();
       after.forEach((from,k)=>{ CFG_ROWS[slots[k]]=old[from]; });
@@ -1294,6 +1299,17 @@ function startRowDrag(e, tr, tbody, immediate){
   window.addEventListener("pointermove",move); window.addEventListener("pointerup",end); window.addEventListener("pointercancel",end);
   if(immediate) begin();
 }
+/* clic derecho sobre una fila = marcarla/desmarcarla (para mover varias juntas). Tocar otra fila, afuera de la tabla o Esc desmarca todo. */
+const CFG_SEL=new Set();
+function clearSel(){ if(!CFG_SEL.size) return; CFG_SEL.clear(); document.querySelectorAll("#cfg-body tr.sel").forEach(t=>t.classList.remove("sel")); }
+function armRowSelect(tr, r){
+  if(CFG_SEL.has(r)) tr.classList.add("sel");
+  tr.addEventListener("contextmenu",e=>{ e.preventDefault(); closePopovers();
+    if(CFG_SEL.has(r)){ CFG_SEL.delete(r); tr.classList.remove("sel"); } else { CFG_SEL.add(r); tr.classList.add("sel"); } });
+  tr.addEventListener("pointerdown",e=>{ if((e.button===undefined || e.button===0) && !CFG_SEL.has(r)) clearSel(); });
+}
+document.addEventListener("pointerdown",e=>{ if(CFG_SEL.size && e.button===0 && !e.target.closest("#cfg-body tbody, .pop")) clearSel(); });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape") clearSel(); });
 // mantener apretado medio segundo sobre cualquier celda de la fila = agarrarla para moverla (si se mueve o se suelta antes, no pasa nada)
 const LONGPRESS_MS=500;
 function armLongPress(tr, tbody){
@@ -1360,7 +1376,7 @@ function renderCfg(){
   const tbody=el("tbody"); let shown=0;
   CFG_ROWS.forEach((r,idx)=>{
     if(!rowVisible(r)) return; shown++;
-    const tr=el("tr"); tr.setAttribute("data-idx", idx); armLongPress(tr, tbody);
+    const tr=el("tr"); tr.setAttribute("data-idx", idx); armLongPress(tr, tbody); armRowSelect(tr, r);
     const numTd=el("td",{cls:"rownum",text:String(shown),title:"Tocá para agregar filas · arrastrá para mover"});
     numTd.addEventListener("pointerdown",e=>startRowDrag(e, tr, tbody));
     numTd.addEventListener("click",()=>{ if(Date.now()-_dragEndAt>400) openRowMenu(idx, numTd); });
