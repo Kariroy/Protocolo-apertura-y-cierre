@@ -359,6 +359,8 @@ body.rowdrag, body.rowdrag *{ cursor:grabbing !important; user-select:none !impo
   .grid tbody tr:hover td, .grid tbody tr:hover td.rownum,
   table.stock tbody tr:hover td{ background:#e6f0fb; }
 }
+/* mientras se mantiene apretada una fila, se va marcando (a los 2 s queda agarrada) */
+.grid tbody tr.lp-arming td, .grid tbody tr.lp-arming td.rownum{ background:#c9dcf3; transition:background 2s linear; }
 </style>
 </head>
 <body>
@@ -1225,9 +1227,10 @@ function openCfg(){
    y Protocolos: los números quedan fijos y una línea marca dónde cae la fila). Al guardar, position = orden de CFG_ROWS. ---- */
 let _dragEndAt=0;
 function buzz(ms){ try{ if(navigator.vibrate) navigator.vibrate(ms); }catch(e){} }
-function startRowDrag(e, tr, tbody){
+// immediate: arrastre que arranca ya (lo usa el "mantener apretado 2 s" sobre cualquier celda)
+function startRowDrag(e, tr, tbody, immediate){
   if(e.button!==undefined && e.button!==0) return;
-  e.preventDefault();
+  if(!immediate) e.preventDefault();
   const wrap=tbody.closest(".tbl-wrap");
   const rows=Array.from(tbody.children);
   const before=rows.map(r=>+r.getAttribute("data-idx"));
@@ -1253,8 +1256,10 @@ function startRowDrag(e, tr, tbody){
     line=el("div",{cls:"dropline"});
     ghost=el("div",{cls:"dragghost",text:String(r.item||"").trim()||"(sin nombre)"});
     document.body.appendChild(line); document.body.appendChild(ghost);
+    document.addEventListener("touchmove",noScroll,{passive:false});   // en celular: que no scrollee mientras se arrastra
     paint(); raf=requestAnimationFrame(tick);
   }
+  function noScroll(ev){ ev.preventDefault(); }
   function tick(){   // auto-scroll cerca de los bordes
     if(!dragging) return;
     const b=wrap.getBoundingClientRect(), edge=44; let v=0;
@@ -1275,6 +1280,7 @@ function startRowDrag(e, tr, tbody){
     if(!dragging) return;   // fue un toque: el menú lo abre el click del #
     _dragEndAt=Date.now(); dragging=false; cancelAnimationFrame(raf);
     line.remove(); ghost.remove(); document.body.classList.remove("rowdrag");
+    document.removeEventListener("touchmove",noScroll,{passive:false});
     if(ev.type==="pointerup" && target!==src && target!==src+1){
       const after=before.slice(); const moved=after.splice(src,1)[0];
       after.splice(target>src ? target-1 : target, 0, moved);
@@ -1286,6 +1292,26 @@ function startRowDrag(e, tr, tbody){
     renderCfg();
   }
   window.addEventListener("pointermove",move); window.addEventListener("pointerup",end); window.addEventListener("pointercancel",end);
+  if(immediate) begin();
+}
+// mantener apretado 2 s sobre cualquier celda de la fila = agarrarla para moverla (si se mueve o se suelta antes, no pasa nada)
+const LONGPRESS_MS=2000;
+function armLongPress(tr, tbody){
+  tr.addEventListener("pointerdown",e=>{
+    if(e.button!==undefined && e.button!==0) return;
+    if(e.target.closest("td.rownum, .delrow")) return;   // el # ya arrastra solo; la ✕ borra
+    const x0=e.clientX, y0=e.clientY;
+    tr.classList.add("lp-arming");
+    const t=setTimeout(()=>{ cleanup();
+      try{ document.activeElement && document.activeElement.blur(); }catch(_){}
+      try{ window.getSelection().removeAllRanges(); }catch(_){}
+      closePopovers(); startRowDrag(e, tr, tbody, true); }, LONGPRESS_MS);
+    function mv(ev){ if(ev.pointerId!==e.pointerId) return; if(Math.abs(ev.clientX-x0)>8 || Math.abs(ev.clientY-y0)>8) cancel(); }
+    function cancel(){ clearTimeout(t); cleanup(); }
+    function cleanup(){ tr.classList.remove("lp-arming");
+      window.removeEventListener("pointermove",mv); window.removeEventListener("pointerup",cancel); window.removeEventListener("pointercancel",cancel); }
+    window.addEventListener("pointermove",mv); window.addEventListener("pointerup",cancel); window.addEventListener("pointercancel",cancel);
+  });
 }
 // la fila nueva toma la categoría de la fila donde se tocó el # (y lo que esté filtrado, ej. proveedor);
 // los filtros quedan puestos y la fila nueva se ve igual (_nueva)
@@ -1316,6 +1342,8 @@ function renderCfg(){
     el("div",{cls:"cfg-hint",html:'<b>Se cuenta en</b>: qué cuenta el que hace stock (caja, botella… o <b>g</b> = se pesa). <b>Se compra en</b>: qué se le pide al proveedor. <b>Trae</b>: cuántos de lo que se cuenta vienen en lo que se compra (pack de 12 botellas → 12; Paquete (1kg) contado en g → 1000; si es lo mismo → 1). <b>Pedir con</b> y <b>Llenar hasta</b> van en lo que se cuenta: con eso o menos se pide, hasta llenar. Tocá el <b>#</b> para agregar una fila arriba o abajo; arrastralo para moverla. Tocá un encabezado (el <b>▾</b>) para filtrar.'}));
 
   const table=el("table",{cls:"grid"});
+  // después de soltar una fila arrastrada, que el click no abra un desplegable ni nada
+  table.addEventListener("click",e=>{ if(Date.now()-_dragEndAt<400){ e.stopPropagation(); e.preventDefault(); } },true);
   const thead=el("thead"); const htr=el("tr");
   htr.appendChild(el("th",{cls:"rownum",text:"#"}));
   CFG_COLUMNS.forEach(c=>{
@@ -1332,7 +1360,7 @@ function renderCfg(){
   const tbody=el("tbody"); let shown=0;
   CFG_ROWS.forEach((r,idx)=>{
     if(!rowVisible(r)) return; shown++;
-    const tr=el("tr"); tr.setAttribute("data-idx", idx);
+    const tr=el("tr"); tr.setAttribute("data-idx", idx); armLongPress(tr, tbody);
     const numTd=el("td",{cls:"rownum",text:String(shown),title:"Tocá para agregar filas · arrastrá para mover"});
     numTd.addEventListener("pointerdown",e=>startRowDrag(e, tr, tbody));
     numTd.addEventListener("click",()=>{ if(Date.now()-_dragEndAt>400) openRowMenu(idx, numTd); });
