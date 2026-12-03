@@ -359,8 +359,8 @@ body.rowdrag, body.rowdrag *{ cursor:grabbing !important; user-select:none !impo
   .grid tbody tr:hover td, .grid tbody tr:hover td.rownum,
   table.stock tbody tr:hover td{ background:#e6f0fb; }
 }
-/* mientras se mantiene apretada una fila, se va marcando (a los 2 s queda agarrada) */
-.grid tbody tr.lp-arming td, .grid tbody tr.lp-arming td.rownum{ background:#c9dcf3; transition:background 2s linear; }
+/* mientras se mantiene apretada una fila, se va marcando (a los 0,5 s queda agarrada) */
+.grid tbody tr.lp-arming td, .grid tbody tr.lp-arming td.rownum{ background:#c9dcf3; transition:background .5s linear; }
 </style>
 </head>
 <body>
@@ -1227,7 +1227,7 @@ function openCfg(){
    y Protocolos: los números quedan fijos y una línea marca dónde cae la fila). Al guardar, position = orden de CFG_ROWS. ---- */
 let _dragEndAt=0;
 function buzz(ms){ try{ if(navigator.vibrate) navigator.vibrate(ms); }catch(e){} }
-// immediate: arrastre que arranca ya (lo usa el "mantener apretado 2 s" sobre cualquier celda)
+// immediate: arrastre que arranca ya (lo usa el "mantener apretado medio segundo" sobre cualquier celda)
 function startRowDrag(e, tr, tbody, immediate){
   if(e.button!==undefined && e.button!==0) return;
   if(!immediate) e.preventDefault();
@@ -1294,8 +1294,8 @@ function startRowDrag(e, tr, tbody, immediate){
   window.addEventListener("pointermove",move); window.addEventListener("pointerup",end); window.addEventListener("pointercancel",end);
   if(immediate) begin();
 }
-// mantener apretado 2 s sobre cualquier celda de la fila = agarrarla para moverla (si se mueve o se suelta antes, no pasa nada)
-const LONGPRESS_MS=2000;
+// mantener apretado medio segundo sobre cualquier celda de la fila = agarrarla para moverla (si se mueve o se suelta antes, no pasa nada)
+const LONGPRESS_MS=500;
 function armLongPress(tr, tbody){
   tr.addEventListener("pointerdown",e=>{
     if(e.button!==undefined && e.button!==0) return;
