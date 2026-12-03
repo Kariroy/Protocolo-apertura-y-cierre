@@ -722,6 +722,9 @@ async function loadItems(){
 }
 /* color de cada categoría (014: stock_categorias). Si la tabla no está, quedan sin color. */
 let CAT_COLORS={};
+// oscurece un color hex mezclándolo con un poco de negro (para el intercalado de filas)
+function tono(hex, f){ const m=/^#?([0-9a-f]{6})$/i.exec(hex||""); if(!m) return hex; const n=parseInt(m[1],16);
+  const c=[n>>16&255, n>>8&255, n&255].map(v=>Math.round(v*(1-f))); return "#"+c.map(v=>v.toString(16).padStart(2,"0")).join(""); }
 const CAT_PALETTE=["#f4d7cf","#f7e6bf","#dbeccf","#cfe6e1","#d3e3f4","#dcd6f1","#f2d4e3","#e6dccd","#e0e0e0"];
 async function loadCatColors(){
   if(!SB_ON || offline) return;
@@ -1407,7 +1410,8 @@ function renderCfg(){
   CFG_ROWS.forEach((r,idx)=>{
     if(!rowVisible(r)) return; shown++;
     const tr=el("tr"); tr.setAttribute("data-idx", idx); armLongPress(tr, tbody); armRowSelect(tr, r);
-    const rc=CFG_CAT_COLORS[(r.categoria||"").trim()]; if(rc){ tr.classList.add("cc"); tr.style.setProperty("--rowc", rc); }   // fila del color de su categoría
+    const rc=CFG_CAT_COLORS[(r.categoria||"").trim()];   // fila del color de su categoría; las pares, un poco más intensas (intercalado)
+    if(rc){ tr.classList.add("cc"); tr.style.setProperty("--rowc", shown%2===0 ? tono(rc,.07) : rc); }
     const numTd=el("td",{cls:"rownum",text:String(shown),title:"Tocá para agregar filas · arrastrá para mover"});
     numTd.addEventListener("pointerdown",e=>startRowDrag(e, tr, tbody));
     numTd.addEventListener("click",()=>{ if(Date.now()-_dragEndAt>400) openRowMenu(idx, numTd); });
