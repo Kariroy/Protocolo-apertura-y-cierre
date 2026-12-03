@@ -1239,7 +1239,9 @@ function startRowDrag(e, tr, tbody, immediate){
   const src=rows.indexOf(tr);
   // si la fila está marcada (clic derecho) junto con otras, se mueven todas las marcadas visibles en bloque
   const grp = (CFG_SEL.size>1 && CFG_SEL.has(CFG_ROWS[before[src]])) ? before.map((v,i)=>i).filter(i=>CFG_SEL.has(CFG_ROWS[before[i]])) : [src];
-  function orderFor(t){ const rest=[], g=[]; before.forEach((v,i)=>{ (grp.includes(i)?g:rest).push(v); });
+  // el bloque queda en el orden en que se marcaron (el primero que se tocó arriba)
+  const gOrder = grp.length>1 ? [...CFG_SEL].map(r=>CFG_ROWS.indexOf(r)).filter(ix=>before.includes(ix)) : [before[src]];
+  function orderFor(t){ const rest=[], g=gOrder.slice(); before.forEach((v,i)=>{ if(!grp.includes(i)) rest.push(v); });
     const k=before.filter((v,i)=>i<t && !grp.includes(i)).length; return [...rest.slice(0,k), ...g, ...rest.slice(k)]; }
   const x0=e.clientX, y0=e.clientY;
   let lastY=y0, lastX=x0, raf=0, dragging=false, target=src, line=null, ghost=null;
