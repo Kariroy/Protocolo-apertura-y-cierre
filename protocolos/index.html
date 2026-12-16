@@ -168,7 +168,8 @@
   .chk .prog{ height:6px; border-radius:99px; background:#EDE7DD; overflow:hidden; margin:10px 0 0; }
   .chk .prog i{ display:block; height:100%; border-radius:99px; transition:width .3s ease; }
   .chk .list{ flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:4px 16px 8px; }
-  .item{ display:flex; align-items:flex-start; gap:14px; padding:15px 8px; border-bottom:1px solid var(--line); cursor:pointer; }
+  .item{ display:flex; align-items:flex-start; gap:14px; padding:15px 8px; border-bottom:1px solid var(--line); cursor:pointer;
+    touch-action:manipulation; -webkit-tap-highlight-color:transparent; -webkit-user-select:none; user-select:none; }
   .item .box{ width:28px; height:28px; border-radius:9px; border:2.5px solid var(--muted); flex:none; display:flex;
     align-items:center; justify-content:center; transition:all .15s ease; margin-top:1px; }
   .item .box svg{ width:16px; height:16px; stroke:#fff; stroke-width:3.4; fill:none; opacity:0; }
@@ -479,6 +480,7 @@ function setItemsFromRows(rows){
 async function fetchItems(){
   var res = await sb.from(ITEMS_TABLE).select("*").order("position",{ascending:true});
   if(res.error) throw res.error;
+  if(res.data && res.data.length) cacheItems(res.data);
   return res.data || [];
 }
 async function seedItems(){
@@ -513,6 +515,20 @@ async function saveItems(rows){
   return { ok:true };
 }
 
+/* ---- copia local (para abrir al instante sin esperar a Supabase) ---- */
+function lsGet(k){ try{ return JSON.parse(localStorage.getItem("protocolos:"+k)); }catch(e){ return null; } }
+function lsSet(k, v){ try{ localStorage.setItem("protocolos:"+k, JSON.stringify(v)); }catch(e){} }
+function cacheItems(rows){ lsSet("items", rows.map(function(r){ return { proto:r.proto, txt:r.txt, position:r.position }; })); }
+function cacheDia(row){
+  if(!row) return;
+  lsSet("dia:"+row.proto, { id:row.id, proto:row.proto, dia:row.dia, items:row.items, notas:row.notas, terminado:!!row.terminado, terminado_at:row.terminado_at||null, updated_at:row.updated_at||null });
+}
+function loadCache(){
+  var ci = lsGet("items"); if(Array.isArray(ci) && ci.length) setItemsFromRows(ci);
+  var ch = lsGet("horas");
+  if(ch && ch.desde && ch.hasta) PROTO_KEYS.forEach(function(k){ DESDE[k] = ch.desde[k] || null; HASTA[k] = ch.hasta[k] || null; });
+}
+
 /* ---- registro por día (checklist + notas + historial en una fila por proto/día) ---- */
 function todayStr(){
   var d = new Date();
@@ -544,10 +560,21 @@ async function createDia(proto, dia){
   }catch(e){}
   return await fetchDia(proto, dia);   // pudo haberla creado otro al mismo tiempo
 }
+/* Guarda la lista de a una escritura por vez: si se marcan varios ítems rápido, no se pisan
+   (antes dos envíos podían llegar al revés y "desmarcar" lo último). */
+var _pushing = false, _pushAgain = false, _pushDoneAt = 0, _lastLocal = 0;
 async function pushItems(){
-  if(sb && DIA_ID != null){
-    try{ await sb.from(DIA_TABLE).update({ items:CHK, updated_at:new Date().toISOString() }).eq("id", DIA_ID); }catch(e){}
-  }
+  if(!sb || DIA_ID == null) return;
+  if(_pushing){ _pushAgain = true; return; }
+  _pushing = true;
+  try{
+    do{
+      _pushAgain = false;
+      var id = DIA_ID, items = CHK.map(function(r){ return { txt:r.txt, done:!!r.done }; });
+      try{ await sb.from(DIA_TABLE).update({ items:items, updated_at:new Date().toISOString() }).eq("id", id); }catch(e){}
+      var c = lsGet("dia:"+state.protoKey); if(c && c.id===id){ c.items = items; lsSet("dia:"+state.protoKey, c); }
+    } while(_pushAgain && DIA_ID != null);
+  } finally { _pushing = false; _pushDoneAt = Date.now(); }
 }
 async function pushNota(){
   if(sb && DIA_ID != null){
@@ -563,6 +590,7 @@ async function fetchHoras(){
   var res = await sb.from(HORAS_TABLE).select("*");
   if(res.error) throw res.error;
   (res.data||[]).forEach(function(r){ var k = normProto(r.proto); DESDE[k] = hm(r.desde); HASTA[k] = hm(r.hasta); });
+  lsSet("horas", { desde:DESDE, hasta:HASTA });
 }
 /* h = { apertura:{desde,hasta}, cierre:{desde,hasta} }. Devuelve un aviso si la base no tiene la columna desde (falta la 005). */
 async function saveHoras(h){
@@ -579,6 +607,7 @@ async function saveHoras(h){
     return aviso;
   }
   PROTO_KEYS.forEach(function(k){ DESDE[k] = h[k].desde || null; HASTA[k] = h[k].hasta || null; });
+  lsSet("horas", { desde:DESDE, hasta:HASTA });
   return aviso;
 }
 function nowHM(){ var d = new Date(); return String(d.getHours()).padStart(2,"0") + ":" + String(d.getMinutes()).padStart(2,"0"); }
@@ -603,19 +632,33 @@ function stopRealtime(){ if(sb && channel){ try{ sb.removeChannel(channel); }cat
 function startRealtime(proto, dia){
   if(!sb || channel) return;
   channel = sb.channel("dia-"+proto)
-    .on("postgres_changes", { event:"*", schema:"public", table:DIA_TABLE, filter:"proto=eq."+proto }, async function(){
-      if(state.screen!=="check" || state.protoKey!==proto) return;
-      try{
-        var row = await fetchDia(proto, dia);
-        if(!row) return;
-        DIA_ID = row.id;
-        CHK = normItems(row.items, proto);
-        setTerminado(row);
-        if(!_notaFocus || TERMINADO) NOTA = row.notas || "";
-        render();
-      }catch(e){}
+    .on("postgres_changes", { event:"*", schema:"public", table:DIA_TABLE, filter:"proto=eq."+proto }, function(){
+      refreshSoon(proto, dia, 250);
     })
     .subscribe();
+}
+/* Trae la fila de hoy y la aplica. Si mientras tanto se marcó algo acá (o hay un envío en camino),
+   lo que llegó puede ser viejo: no se aplica y se vuelve a pedir un rato después. */
+var _refreshT = null;
+function refreshSoon(proto, dia, ms){
+  clearTimeout(_refreshT);
+  _refreshT = setTimeout(async function(){
+    if(state.screen!=="check" || state.protoKey!==proto) return;
+    if(_pushing || Date.now() - _lastLocal < 1200){ refreshSoon(proto, dia, 700); return; }
+    var t0 = Date.now();
+    try{
+      var row = await fetchDia(proto, dia);
+      if(!row || state.screen!=="check" || state.protoKey!==proto) return;
+      if(_pushing || _lastLocal >= t0 || _pushDoneAt >= t0){ refreshSoon(proto, dia, 700); return; }
+      cacheDia(row);
+      var antes = JSON.stringify([CHK, NOTA, TERMINADO]);
+      DIA_ID = row.id;
+      CHK = normItems(row.items, proto);
+      setTerminado(row);
+      if(!_notaFocus || TERMINADO) NOTA = row.notas || "";
+      if(JSON.stringify([CHK, NOTA, TERMINADO]) !== antes) render();
+    }catch(e){}
+  }, ms);
 }
 
 /* ================= Estado de la app ================= */
@@ -630,15 +673,19 @@ var app = document.getElementById("app");
 var _pinErr = "";
 
 async function init(){
-  state.screen = "home"; render();
+  state.screen = "home";
+  loadCache();                       // ítems y horarios de la última vez: decide al instante qué protocolo abrir
+  if(!(sb && autoOpen())) render();
   if(!sb) return;
-  try{
+  var pItems = (async function(){
     var items = await fetchItems();
     if(items.length===0){ await seedItems(); items = await fetchItems(); }
     if(items.length) setItemsFromRows(items);
-    if(state.screen === "home") render();
-  }catch(e){ /* respaldo: items por defecto */ }
-  try{ await fetchHoras(); if(state.screen==="home" || state.screen==="check") render(); }catch(e){ /* sin tabla: sin límite */ }
+  })().catch(function(){ /* respaldo: items por defecto */ });
+  var pHoras = fetchHoras().catch(function(){ /* sin tabla: sin límite */ });
+  var horasAntes = JSON.stringify([DESDE, HASTA]);
+  await Promise.all([pItems, pHoras]);
+  if(state.screen === "home" || (state.screen === "check" && JSON.stringify([DESDE, HASTA]) !== horasAntes)) render();
   autoOpen();
   var lastLock = lockKey();
   setInterval(function(){
@@ -651,44 +698,90 @@ async function init(){
    Solo una vez, y solo si la persona todavía no tocó nada. Con "←" vuelve a la pantalla de elegir. */
 var _touched = false;
 function autoOpen(){
-  if(_touched || state.screen!=="home") return;
+  if(_touched || state.screen!=="home") return false;
   var abiertos = PROTO_KEYS.filter(function(k){ return (DESDE[k] || HASTA[k]) && !fueraHora(k); });
-  if(abiertos.length===1) openProto(abiertos[0]);
+  if(abiertos.length===1){ openProto(abiertos[0]); return true; }
+  return false;
 }
 function lockKey(){ return PROTO_KEYS.map(function(k){ return fueraHora(k) || "-"; }).join(","); }
 
-function goHome(){ stopRealtime(); state.screen="home"; state.protoKey=null; CHK=[]; NOTA=""; DIA_ID=null; TERMINADO=null; render(); }
+function goHome(){ stopRealtime(); clearTimeout(_refreshT); _pend = null; state.screen="home"; state.protoKey=null; CHK=[]; NOTA=""; DIA_ID=null; TERMINADO=null; render(); }
 
+/* Lo que se marca mientras la lista todavía está cargando: { texto → marcado }. Se aplica sobre lo que llega de la base. */
+var _pend = null;
+function itemKey(t){ return String(t||"").trim().toLowerCase(); }
 async function openProto(key){
   _touched = true;
+  var dia = todayStr();
   state.protoKey = key; state.screen = "check"; NOTA = ""; DIA_ID = null; TERMINADO = null;
-  CHK = seedChk(key);
+  _pend = {};
+  var c = lsGet("dia:"+key);           // copia local de hoy: se ve al instante cómo estaba la lista
+  if(c && c.dia === dia){
+    NOTA = c.notas || ""; setTerminado(c);
+    CHK = c.terminado ? normItems(c.items, key) : mergeItems(c.items, key);
+  } else CHK = seedChk(key);
   render();
-  if(!sb) return;
+  if(!sb){ _pend = null; return; }
   try{
-    try{ var its = await fetchItems(); if(its.length) setItemsFromRows(its); }catch(e){}   // ítems al día (pudieron editarse desde el Panel)
-    var dia = todayStr();
+    var pIts = fetchItems().then(function(its){ if(its.length) setItemsFromRows(its); }).catch(function(){});   // ítems al día (pudieron editarse desde el Panel)
     var row = await fetchDia(key, dia);
     if(!row) row = await createDia(key, dia);
+    await pIts;
+    if(state.screen!=="check" || state.protoKey!==key) return;
     if(row){
-      DIA_ID = row.id; NOTA = row.notas || ""; setTerminado(row);
+      cacheDia(row);
+      var antes = JSON.stringify([CHK, NOTA, TERMINADO]);
+      DIA_ID = row.id; setTerminado(row);
+      if(!_notaFocus || TERMINADO) NOTA = row.notas || "";
       if(row.terminado){ CHK = normItems(row.items, key); }   // día ya terminado: queda como se guardó (Registro)
       else {
         CHK = mergeItems(row.items, key);
+        CHK.forEach(function(r){ var k = itemKey(r.txt); if(_pend && k in _pend) r.done = _pend[k]; });   // lo tocado mientras cargaba
         if(JSON.stringify(CHK) !== JSON.stringify(normItems(row.items, key))) pushItems();   // que todos vean la lista nueva
       }
+      _pend = null;
+      if(JSON.stringify([CHK, NOTA, TERMINADO]) !== antes) render();
     }
+    _pend = null;
     startRealtime(key, dia);
-    if(state.screen==="check" && state.protoKey===key) render();
-  }catch(e){ /* respaldo local ya renderizado */ }
+  }catch(e){ _pend = null; /* respaldo local ya renderizado */ }
 }
 
-function toggleItem(row){
+/* Marcar/desmarcar: solo cuenta si el dedo apoyó y soltó sobre el mismo ítem (evita toques "fantasma"
+   cuando la pantalla cambia bajo el dedo o al frenar un scroll) y se actualiza solo ese ítem, sin redibujar todo. */
+var _downItem = null, _scrollAt = 0, _tapAt = {};
+function toggleItem(i, itemEl){
+  var row = CHK[i];
+  if(!row) return;
   if(TERMINADO!==null || fueraHora(state.protoKey)){ render(); return; }
+  var now = Date.now();
+  if(_tapAt[i] && now - _tapAt[i] < 350) return;   // doble toque accidental: no lo des-marca enseguida
+  _tapAt[i] = now;
+  _lastLocal = now;
   row.done = !row.done;
-  render();
+  if(_pend) _pend[itemKey(row.txt)] = row.done;
+  paintItem(itemEl, row);
+  paintProgress();
   buzz(row.done ? 16 : 10);
   pushItems();
+}
+function paintItem(itemEl, row){
+  if(!itemEl || !itemEl.isConnected){ render(); return; }
+  var accent = PROTOCOLOS[state.protoKey].accent;
+  itemEl.classList.toggle("on", !!row.done);
+  var box = itemEl.querySelector(".box");
+  box.style.background = row.done ? accent : "";
+  box.style.borderColor = row.done ? accent : "";
+  var mark = box.firstChild; if(mark) mark.style.opacity = row.done ? "1" : "0";
+}
+function chkSub(){
+  var total = CHK.length, done = CHK.filter(function(r){ return r.done; }).length, horario = horarioTxt(state.protoKey);
+  return done + " de " + total + " marcados" + (horario ? " · " + horario : "");
+}
+function paintProgress(){
+  var total = CHK.length, done = CHK.filter(function(r){ return r.done; }).length;
+  var cs = app.querySelector(".chead .cs"); if(cs) cs.textContent = chkSub();
+  var bar = app.querySelector(".prog i"); if(bar) bar.style.width = (total ? (done/total*100) : 0) + "%";
 }
 
 function finishProto(){
@@ -709,6 +802,7 @@ function finishProto(){
         var r = await sb.from(DIA_TABLE).update(upd).eq("id", DIA_ID);
         if(r.error){ delete upd.terminado_at; await sb.from(DIA_TABLE).update(upd).eq("id", DIA_ID); }  // base sin la columna (004)
       }catch(e){}
+      var c = lsGet("dia:"+proto); if(c && c.id===DIA_ID){ c.items = CHK; c.notas = NOTA||null; c.terminado = true; c.terminado_at = now; lsSet("dia:"+proto, c); }
     }
     goHome();
   }, "Sí, terminar", PROTOCOLOS[proto].accent);
@@ -811,7 +905,7 @@ function renderCheck(wrap){
       back,
       el("div", { style:{ flex:"1" } },
         el("div", { cls:"ct", style:{ color:proto.ink }, text:proto.corto }),
-        el("div", { cls:"cs", text: done + " de " + total + " marcados" + (horario ? " · " + horario : "") })
+        el("div", { cls:"cs", text: chkSub() })
       )
     ),
     el("div", { cls:"prog" },
@@ -828,12 +922,19 @@ function renderCheck(wrap){
     var box = el("div", { cls:"box", style: row.done ? { background:accent, borderColor:accent } : {} },
       el("span",{html:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" style="display:block"><polyline points="20 6 9 17 4 12"/></svg>', style:{opacity: row.done?"1":"0", display:"block"}})
     );
-    var item = el("div", { cls:"item"+(row.done?" on":"")+(locked?" locked":""), onClick:function(){ toggleItem(row); } },
+    var item = el("div", { cls:"item"+(row.done?" on":"")+(locked?" locked":"") },
       box,
       el("div", { cls:"lbl", text:row.txt })
     );
+    item.addEventListener("pointerdown", function(){ _downItem = item; });
+    item.addEventListener("click", function(){
+      var ok = _downItem === item && Date.now() - _scrollAt > 90;
+      _downItem = null;
+      if(ok) toggleItem(i, item);
+    });
     list.appendChild(item);
   });
+  list.addEventListener("scroll", function(){ _scrollAt = Date.now(); _downItem = null; }, { passive:true });
 
   /* notas del turno (solo cierre) */
   if(esCierre){
