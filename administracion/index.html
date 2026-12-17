@@ -370,7 +370,7 @@
   <a class="home-link" href="../">← Inicio</a>
   <header class="top">
     <h1>Administración</h1>
-    <span class="sub">Balance, flujo y arqueo de caja</span>
+    <span class="sub">Balance, arqueo y cierre de mes</span>
   </header>
 
   <!-- CONTRASEÑA -->
@@ -474,7 +474,7 @@ function toast(msg){ var t = $("toast"); t.textContent = msg; t.classList.add("s
    Inicio con dos apartados separados (como Stock y Pedidos): Balance y Arqueo de caja.
    El apartado va en el # de la dirección, así el "atrás" del celular vuelve al inicio. */
 var TAB = "menu";
-var SECCIONES = { balance:"Balance", arqueo:"Arqueo de caja" };
+var SECCIONES = { balance:"Balance", arqueo:"Arqueo de caja", cierre:"Cierre de mes" };
 var DATA = { balance:null };
 var ERR = { balance:null };
 $("reload").addEventListener("click", function(){ loadAll(); });
@@ -493,8 +493,9 @@ $("sec-back").addEventListener("click", function(e){ e.preventDefault(); if(hist
 function irA(sec){ location.hash = sec; }
 function renderMenu(pane){
   var g = el("div", { cls:"menu-grid" });
-  [["balance", "Balance", "Proyección, balance semanal, gastos fijos y cierre de mes"],
-   ["arqueo", "Arqueo de caja", "Contar billetes, tarjetas y registrar la propina de cada cierre"]].forEach(function(m){
+  [["balance", "Balance", "Proyección, balance semanal y gastos fijos"],
+   ["arqueo", "Arqueo de caja", "Contar billetes, tarjetas y registrar la propina de cada cierre"],
+   ["cierre", "Cierre de mes", "Ventas, gastos por categoría, excedente y PedidosYa de cada mes"]].forEach(function(m){
     g.appendChild(el("button", { cls:"menu-card", type:"button", onClick:function(){ irA(m[0]); } },
       el("span", { cls:"mt", text:m[1] }), el("span", { cls:"md", text:m[2] }), el("span", { cls:"mg", text:"Entrar →" })));
   });
@@ -506,6 +507,7 @@ function render(){
   $("sec-title").textContent = TAB === "menu" ? "" : SECCIONES[TAB];
   if(TAB === "menu"){ renderMenu(pane); return; }
   if(TAB === "arqueo"){ renderArqueo(pane); return; }
+  if(TAB === "cierre"){ renderCierre(pane); return; }
   if(ERR.balance === "sin-tabla"){ renderBalanceSinTabla(pane); return; }
   if(ERR.balance){
     pane.appendChild(el("div", { cls:"aviso" }, el("b", { text:"No se pudieron cargar los datos. " }),
@@ -865,13 +867,13 @@ function renderBalance(pane){
 }
 function bloqueEl(lista, tl){
   var hayFlu = !FLU.err && FLU.gastos;
-  if(!hayFlu && BAL.tab !== "cierre") BAL.tab = "balance";
+  if(!hayFlu) BAL.tab = "balance";
   var wrap = el("div", { cls:"bal-wrap" });
   var tabs = el("div", { cls:"btabs", role:"tablist" });
-  [["proy", "Proyección"], ["balance", BAL.form.id ? "Balance (editando)" : "Balance"], ["gastos", "Gastos fijos"], ["cierre", "Cierre de mes"]].forEach(function(t){
+  [["proy", "Proyección"], ["balance", BAL.form.id ? "Balance (editando)" : "Balance"], ["gastos", "Gastos fijos"]].forEach(function(t){
     var b = el("button", { cls:"btab", role:"tab", type:"button", "data-sub":t[0], "aria-selected":String(BAL.tab === t[0]), text:t[1],
       onClick:function(){ BAL.tab = t[0]; render(); } });
-    if(t[0] !== "balance" && t[0] !== "cierre" && !hayFlu) b.disabled = true;
+    if(t[0] !== "balance" && !hayFlu) b.disabled = true;
     tabs.appendChild(b);
   });
   wrap.appendChild(tabs);
@@ -891,11 +893,6 @@ function bloqueEl(lista, tl){
     block.appendChild(el("p", { cls:"bal-edit", text: BAL.form.id ? "Editando el balance del " + fechaLarga(BAL.form.fecha)
       : (lista.length ? "Arranca con los datos del " + fechaLarga(lista[0].fecha) + ": cambiá lo que se movió y borrá lo que ya no va." : "Primer balance: cargá los montos.") }));
     block.appendChild(balFormEl());
-  } else if(BAL.tab === "cierre"){
-    if(CIE.err === "sin-tabla") block.appendChild(el("div", { cls:"aviso" }, el("b", { text:"Falta crear la tabla del cierre de mes. " }),
-      "Hay que correr una vez supabase/020_cierres_mes.sql en Supabase → SQL Editor y después tocar Actualizar."));
-    else if(CIE.err) block.appendChild(el("div", { cls:"aviso" }, el("b", { text:"No se pudieron cargar los cierres. " }), "(" + CIE.err + ")"));
-    else block.appendChild(cierreEl());
   } else {
     block.appendChild(el("h3", { cls:"bal-st", text:"Gastos fijos del mes" }));
     block.appendChild(gastosEl());
@@ -1013,8 +1010,7 @@ function pendientes(){
   var p = { balance: balHayDatos(BAL.form), gastos:false, otros:false, proy:false };
   if(FLU.gastos){ p.gastos = listaCambios("gastos").hay; p.proy = proyCambio(); }
   if(FLU.otros) p.otros = listaCambios("otros").hay;
-  p.cierre = cieCambio();
-  p.alguno = p.balance || p.gastos || p.otros || p.proy || p.cierre;
+  p.alguno = p.balance || p.gastos || p.otros || p.proy;
   return p;
 }
 function actualizarPendientes(){
@@ -1023,14 +1019,13 @@ function actualizarPendientes(){
   var q = [];
   if(p.balance) q.push(BAL.form.id ? "balance del " + fechaLarga(BAL.form.fecha) : "balance del " + fechaLarga(BAL.form.fecha || hoyISO()));
   if(p.gastos) q.push("gastos fijos"); if(p.otros) q.push("otros a pagar"); if(p.proy) q.push("proyección");
-  if(p.cierre) q.push("cierre de " + cieMesTxt(CIE.mes));
   n.textContent = BAL.msg ? BAL.msg : (q.length ? "Sin guardar: " + q.join(" · ") : "Todo guardado");
   n.className = "bal-msg" + (BAL.msgErr ? " err" : (q.length && !BAL.msg ? " pend" : ""));
-  var marca = { balance:p.balance, gastos:p.gastos || p.otros, proy:p.proy, cierre:p.cierre };
+  var marca = { balance:p.balance, gastos:p.gastos || p.otros, proy:p.proy };
   document.querySelectorAll(".btabs .btab").forEach(function(b){ b.classList.toggle("dirty", !!marca[b.getAttribute("data-sub")]); });
   var g = $("bal-guardar"); if(g) g.disabled = BAL.guardando || !q.length;
 }
-window.addEventListener("beforeunload", function(e){ try{ if(pendientes().alguno){ e.preventDefault(); e.returnValue = ""; } }catch(x){} });
+window.addEventListener("beforeunload", function(e){ try{ if(pendientes().alguno || cieCambio()){ e.preventDefault(); e.returnValue = ""; } }catch(x){} });
 
 function conMes(tipo, g, o){ if(tipo === "gastos" && FLU.mesAuto) o.pagado_mes = g.pagado ? mesActual() : null; return o; }
 async function guardarLista(tipo){
@@ -1088,7 +1083,6 @@ async function guardarTodo(){
   if(p.otros) await paso("otros a pagar", function(){ return guardarLista("otros"); });
   if(p.proy) await paso("proyección", guardarProy);
   if(p.balance) await paso("balance", guardarBalance);
-  if(p.cierre){ var cieN = "cierre de " + cieMesTxt(CIE.mes); await paso(cieN, async function(){ await guardarCierre(); }); }
   BAL.guardando = false;
   if(mal.length){ BAL.msg = "No se pudo guardar: " + mal.join(" · ") + (ok.length ? ". Sí se guardó: " + ok.join(", ") : ""); BAL.msgErr = true; }
   else { BAL.msg = "✓ Guardado: " + ok.join(", "); BAL.msgErr = false; toast("Guardado"); }
@@ -1224,7 +1218,7 @@ function balHist(lista, tl){
    La comisión de PedidosYa (ventas PedidosYa × %) se suma sola a los gastos. Los % son sobre las ventas totales del mes. */
 var CIE_MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
 var CIE_DEF = ["Materia prima e insumos","Descartables","Software y herramientas","Publicidad","Alquiler y servicios","Impuestos","Sueldo dueño","Sueldo empleado","Mantenimiento y arreglos","Inversión"];
-var CIE = { lista:null, err:null, mes:null, form:null, orig:null, open:{}, pcts:[] };
+var CIE = { lista:null, err:null, mes:null, form:null, orig:null, pcts:[], guardando:false, msg:"", msgErr:false };
 
 async function loadCierres(){
   try{ CIE.lista = await fluReq("GET", "cierres_mes", "select=*&order=mes.desc"); CIE.err = null; }
@@ -1314,11 +1308,11 @@ function cieRefrescar(){
   var c = cieCalc(CIE.form);
   CIE.pcts.forEach(function(x){ x[1].textContent = c.ventas ? ciePct(c.pc(montoDe(x[0].monto))) : "—"; });
   [["cie-tiles", cieTilesEl], ["cie-calc", cieCalcEl], ["cie-pdy", ciePdyEl]].forEach(function(p){ var n = $(p[0]); if(n) n.replaceWith(p[1]()); });
-  actualizarPendientes();
+  cieMarcar();
 }
 function cieIrMes(m){
   if(cieCambio() && !confirm("Hay cambios sin guardar del cierre de " + cieMesTxt(CIE.mes) + ". ¿Descartarlos?")) return;
-  cieAbrir(m); BAL.msg = ""; render();
+  cieAbrir(m); CIE.msg = ""; render();
 }
 function cierreEl(){
   var F = CIE.form, box = el("div", { cls:"bal-sub" });
@@ -1357,8 +1351,8 @@ function cierreEl(){
   var c = cieCalc(F);
   F.gastos.forEach(function(g){
     var nom = el("input", { cls:"bal-in", type:"text", value:g.concepto, "aria-label":"Categoría" });
-    nom.addEventListener("input", function(){ g.concepto = nom.value; actualizarPendientes(); });
-    nom.addEventListener("change", function(){ g.concepto = espaciosB(nom.value); nom.value = g.concepto; actualizarPendientes(); });
+    nom.addEventListener("input", function(){ g.concepto = nom.value; cieMarcar(); });
+    nom.addEventListener("change", function(){ g.concepto = espaciosB(nom.value); nom.value = g.concepto; cieMarcar(); });
     var m = inMonto(g, "monto"); m.setAttribute("aria-label", "Importe " + g.concepto);
     var p = el("span", { cls:"cie-pc", text: c.ventas ? ciePct(c.pc(montoDe(g.monto))) : "—" });
     CIE.pcts.push([g, p]);
@@ -1415,6 +1409,34 @@ function cieHist(){
     wrap.appendChild(row);
   });
   return wrap;
+}
+function renderCierre(pane){
+  if(CIE.err === "sin-tabla"){ pane.appendChild(el("div", { cls:"aviso" }, el("b", { text:"Falta crear la tabla del cierre de mes. " }),
+    "Hay que correr una vez supabase/020_cierres_mes.sql en Supabase → SQL Editor y después tocar Actualizar.")); return; }
+  if(CIE.err){ pane.appendChild(el("div", { cls:"aviso" }, el("b", { text:"No se pudieron cargar los cierres. " }), "Revisá la conexión y tocá Actualizar. (" + CIE.err + ")")); return; }
+  if(!CIE.form){ pane.appendChild(el("div", { cls:"empty", text:"Cargando…" })); return; }
+  var block = el("div", { cls:"bal-block" });
+  block.appendChild(cierreEl());
+  block.appendChild(el("div", { cls:"bal-save" }, el("span", { id:"cie-pend", cls:"bal-msg" }),
+    el("button", { cls:"btn", id:"cie-guardar", type:"button", text: CIE.guardando ? "Guardando…" : "Guardar", onClick:cieGuardarUI })));
+  pane.appendChild(block);
+  cieMarcar();
+}
+function cieMarcar(){
+  var n = $("cie-pend"), g = $("cie-guardar"); if(!n) return;
+  var c = cieCambio();
+  if(c && /^✓/.test(CIE.msg || "")) CIE.msg = "";
+  n.textContent = CIE.msg ? CIE.msg : (c ? "Sin guardar: cierre de " + cieMesTxt(CIE.mes) : "Todo guardado");
+  n.className = "bal-msg" + (CIE.msgErr ? " err" : (c && !CIE.msg ? " pend" : ""));
+  if(g) g.disabled = CIE.guardando || !c;
+}
+async function cieGuardarUI(){
+  if(!cieCambio() || CIE.guardando) return;
+  CIE.guardando = true; CIE.msg = "Guardando…"; CIE.msgErr = false; render();
+  try{ var m = await guardarCierre(); CIE.msg = "✓ Guardado: cierre de " + m; toast("Guardado"); }
+  catch(e){ CIE.msg = "No se pudo guardar (" + e.message + ")"; CIE.msgErr = true; }
+  CIE.guardando = false; render();
+  setTimeout(function(){ if(!CIE.msgErr && /^✓/.test(CIE.msg)){ CIE.msg = ""; cieMarcar(); } }, 6000);
 }
 async function guardarCierre(){
   var F = CIE.form, cuerpo = Object.assign(cieLimpio(F), { updated_at:new Date().toISOString() });

@@ -1,4 +1,4 @@
--- 020 · Administración → Balance → pestaña "Cierre de mes"
+-- 020 · Administración → apartado "Cierre de mes"
 -- Una fila por mes ('YYYY-MM'). Lo que antes era la planilla "Cierre de mes".
 -- gastos = [{ "concepto": "Materia prima e insumos", "monto": 42537, "inversion": false }, …]
 --   Las categorías van dentro de cada mes: un mes nuevo arranca con las del último cierre
