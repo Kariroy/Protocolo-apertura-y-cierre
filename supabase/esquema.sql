@@ -183,6 +183,24 @@ create table public.guias_estado (
 );
 
 
+-- ============ Panel de control ============
+
+-- 013: Balance semanal (pestaña Balance del panel). Una fila por fecha.
+-- activos = [{ "nombre", "monto", "cobrar" }] (cobrar = true: a cobrar, no cuenta para el líquido)
+-- pasivos = [{ "nombre", "monto" }]. Los totales los calcula el panel.
+create table public.balances (
+  id bigint generated always as identity not null,
+  fecha date not null,
+  activos jsonb not null default '[]'::jsonb,
+  pasivos jsonb not null default '[]'::jsonb,
+  nota text,
+  created_at timestamp with time zone not null default now(),
+  updated_at timestamp with time zone not null default now(),
+  constraint balances_pkey primary key (id),
+  constraint balances_fecha_key unique (fecha)
+);
+
+
 -- ============ Tabla de prueba (ninguna app la usa; se puede borrar) ============
 
 create table public.notas_prueba (
@@ -211,6 +229,7 @@ alter table public.stock_registro_items enable row level security;
 alter table public.pedidos_borrador     enable row level security;
 alter table public.stock_categorias     enable row level security;
 alter table public.guias_estado         enable row level security;
+alter table public.balances             enable row level security;
 alter table public.notas_prueba         enable row level security;
 
 create policy "acceso publico protocolos_items" on public.protocolos_items
@@ -238,6 +257,8 @@ create policy "acceso publico pedidos_borrador" on public.pedidos_borrador
 create policy "acceso publico stock_categorias" on public.stock_categorias
   as permissive for all to anon using (true) with check (true);
 create policy "acceso publico guias_estado" on public.guias_estado
+  as permissive for all to anon using (true) with check (true);
+create policy "acceso publico balances" on public.balances
   as permissive for all to anon using (true) with check (true);
 create policy "acceso publico prueba" on public.notas_prueba
   as permissive for all to public using (true) with check (true);
