@@ -183,7 +183,7 @@ create table public.guias_estado (
 );
 
 
--- ============ Panel de control ============
+-- ============ Administración (antes en el Panel) ============
 
 -- 013: Balance semanal (pestaña Balance del panel). Una fila por fecha.
 -- activos = [{ "nombre", "monto", "cobrar" }] (cobrar = true: a cobrar, no cuenta para el líquido)
@@ -226,6 +226,19 @@ create table public.balance_proyeccion (
 );
 
 
+-- 016: Otros a pagar (Administración → Balance). Pagos únicos; no se reinician por mes.
+-- Pagado = deja de restar en "Plata libre hoy"; se pueden borrar.
+create table public.balance_otros (
+  id bigint generated always as identity not null,
+  position integer not null default 0,
+  concepto text not null,
+  monto numeric not null default 0,
+  pagado boolean not null default false,
+  updated_at timestamp with time zone not null default now(),
+  constraint balance_otros_pkey primary key (id)
+);
+
+
 -- ============ Tabla de prueba (ninguna app la usa; se puede borrar) ============
 
 create table public.notas_prueba (
@@ -257,6 +270,7 @@ alter table public.guias_estado         enable row level security;
 alter table public.balances             enable row level security;
 alter table public.balance_gastos       enable row level security;
 alter table public.balance_proyeccion   enable row level security;
+alter table public.balance_otros        enable row level security;
 alter table public.notas_prueba         enable row level security;
 
 create policy "acceso publico protocolos_items" on public.protocolos_items
@@ -290,6 +304,8 @@ create policy "acceso publico balances" on public.balances
 create policy "acceso publico balance_gastos" on public.balance_gastos
   as permissive for all to anon using (true) with check (true);
 create policy "acceso publico balance_proyeccion" on public.balance_proyeccion
+  as permissive for all to anon using (true) with check (true);
+create policy "acceso publico balance_otros" on public.balance_otros
   as permissive for all to anon using (true) with check (true);
 create policy "acceso publico prueba" on public.notas_prueba
   as permissive for all to public using (true) with check (true);
