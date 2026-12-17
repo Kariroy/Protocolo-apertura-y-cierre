@@ -209,6 +209,7 @@ create table public.balance_gastos (
   monto numeric not null default 0,      -- monto mensual
   pagado boolean not null default false,
   updated_at timestamp with time zone not null default now(),
+  pagado_mes text,                       -- 017: mes en que se pagó ('2026-12'); tachado solo en ese mes (manda sobre pagado)
   constraint balance_gastos_pkey primary key (id)
 );
 
