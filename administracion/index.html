@@ -334,6 +334,7 @@
   .cie-tbl tr.cie-tot.fuerte td{font-weight:700;background:var(--chip);border-bottom:1px solid var(--ink)}
   .cie-tbl tr.cie-neg td{color:var(--warn)}
   .cie-sol{position:sticky;top:3mm}
+  .cie-vistas{max-width:460px;margin:0 auto 2mm}
   .cie-svg{width:100%;max-width:860px;height:auto;display:block;margin:0 auto}
   .cie-sol-c{font:700 11px Archivo,sans-serif;fill:#fff}
   .cie-sol-s{font:500 11px Archivo,sans-serif;fill:#1c1a17}
@@ -1252,7 +1253,8 @@ var CIE_MAPA = { "materia prima e insumos":["Mercadería","Insumos"], "descartab
   "publicidad":["Marketing","Pauta"], "alquiler y servicios":["Local","Alquiler"], "impuestos":["Administración","Impuestos y tasas"],
   "sueldo dueño":["Personal","Sueldo gerencia"], "sueldo empleado":["Personal","Sueldos empleados"], "mantenimiento y arreglos":["Operación","Mantenimiento"],
   "inversión":[CIE_INV,"Equipamiento"], "inversion":[CIE_INV,"Equipamiento"] };
-var CIE = { lista:null, err:null, mes:null, form:null, orig:null, guardando:false, msg:"", msgErr:false };
+var CIE = { lista:null, err:null, mes:null, form:null, orig:null, guardando:false, msg:"", msgErr:false, vista:"sub" };
+try{ if(localStorage.getItem("admin:cierre-vista") === "cat") CIE.vista = "cat"; }catch(e){}
 
 async function loadCierres(){
   try{ CIE.lista = await fluReq("GET", "cierres_mes", "select=*&order=mes.desc"); CIE.err = null; }
@@ -1341,6 +1343,11 @@ function cieSolEl(){
     if(cat.n === CIE_INV) return;
     var tot = c.porCat[cat.n] || 0; if(tot <= 0) return;
     var a1 = a + tot / c.gas * T;
+    if(CIE.vista === "cat"){   // vista de categorías: anillo solo, etiquetas al costado
+      arco(R0 - 22, R2, a, a1, cat.c, cat.n + ": " + plata(tot) + " (" + ciePct(tot / c.gas * 100) + " del gasto)");
+      var ac = (a + a1) / 2; llamadas.push({ a:ac, y:pt(R2 + 14, ac)[1], der:Math.sin(ac) >= 0, n:cat.n, p:tot / c.gas * 100 });
+      a = a1; return;
+    }
     arco(0, R0, a, a1, cat.c, cat.n + ": " + plata(tot) + " (" + ciePct(tot / c.gas * 100) + " del gasto)");
     if(a1 - a > 0.6){ var m = pt(R0 * 0.62, (a + a1) / 2); etiquetas.push(["cie-sol-c", m[0], m[1] + 4, cat.n, "middle"]); }
     var subs = cat.subs.map(function(sb){ return [sb, montoDe(F.M[cat.n + "|" + sb])]; }).filter(function(x){ return x[1] > 0; });
@@ -1367,6 +1374,12 @@ function cieSolEl(){
       s("text", { x:xe, y:(l.yy + 14).toFixed(1), "class":"cie-sol-p", "text-anchor":der ? "end" : "start" }, (Math.round(l.p * 10) / 10).toLocaleString("es-UY", { minimumFractionDigits:1, maximumFractionDigits:1 }) + "%");
     });
   });
+  var vistas = el("div", { cls:"subtabs cie-vistas", role:"tablist" });
+  [["cat", "Categorías"], ["sub", "Categorías y subcategorías"]].forEach(function(v){
+    vistas.appendChild(el("button", { cls:"tab", type:"button", role:"tab", "aria-selected":String(CIE.vista === v[0]), text:v[1], onClick:function(){
+      CIE.vista = v[0]; try{ localStorage.setItem("admin:cierre-vista", v[0]); }catch(e){} var g = $("cie-sol"); if(g) g.replaceWith(cieSolEl()); } }));
+  });
+  wrap.appendChild(vistas);
   wrap.appendChild(svg);
   if(c.inv) wrap.appendChild(el("p", { cls:"cie-nota", text:"Inversión (" + plata(c.inv) + ") no entra en el gráfico." }));
   return wrap;
