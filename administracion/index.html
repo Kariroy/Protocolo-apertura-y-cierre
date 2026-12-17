@@ -521,6 +521,9 @@ async function loadFlujo(){
     var r = await Promise.all([ fluReq("GET", "balance_gastos", "select=*&order=position.asc,id.asc"),
                                 fluReq("GET", "balance_proyeccion", "select=*&id=eq.1") ]);
     FLU.gastos = r[0]; FLU.proyExiste = !!r[1].length;
+    // 017: pagado_mes = mes en que se pagó ('2026-12'); fuera de ese mes se muestra sin tachar
+    FLU.mesAuto = !r[0].length || ("pagado_mes" in r[0][0]);
+    if(FLU.mesAuto) FLU.gastos.forEach(function(g){ g.pagado = g.pagado_mes === mesActual(); });
     FLU.proy = r[1][0] || { ventas_30:0, recorte_pct:20, costo_pct:30, colchon:null };
     FLU.err = null;
   }catch(e){ FLU.err = e.sinTabla ? "sin-tabla" : e.message; }
@@ -532,6 +535,7 @@ async function loadFlujo(){
   FLU.borrar = { gastos:[], otros:[] };
 }
 
+function mesActual(){ return hoyISO().slice(0, 7); }
 function pctDe(v){ var n = montoDe(v); if(n > 0 && n < 1) n = n * 100; return Math.round(n * 100) / 100; }
 function diasQuedan(){
   var p = hoyISO().split("-").map(Number);
@@ -653,7 +657,8 @@ function pagosEl(tipo){
     function marcarSinRefrescar(){ row.className = "gas-row" + (g.pagado ? " pag" : "") + (filaEstado(tipo, g) ? " " + filaEstado(tipo, g) : ""); }
   });
   var acciones = el("div", { cls:"bal-act" });
-  if(K.nuevoMes) acciones.appendChild(el("button", { cls:"btn ghost", type:"button", text:"Nuevo mes: desmarcar todo", onClick:function(){
+  if(K.nuevoMes && FLU.mesAuto) acciones.appendChild(el("span", { cls:"bal-msg", text:"Los pagados se desmarcan solos al empezar cada mes." }));
+  else if(K.nuevoMes) acciones.appendChild(el("button", { cls:"btn ghost", type:"button", text:"Nuevo mes: desmarcar todo", onClick:function(){
     if(!G.some(function(x){ return x.pagado; })){ toast("No hay gastos marcados"); return; }
     G.forEach(function(x){ x.pagado = false; }); render(); toast("Desmarcados · falta tocar Guardar");
   } }));
@@ -889,17 +894,19 @@ function actualizarPendientes(){
 }
 window.addEventListener("beforeunload", function(e){ try{ if(pendientes().alguno){ e.preventDefault(); e.returnValue = ""; } }catch(x){} });
 
+function conMes(tipo, g, o){ if(tipo === "gastos" && FLU.mesAuto) o.pagado_mes = g.pagado ? mesActual() : null; return o; }
 async function guardarLista(tipo){
   var K = PAGOS[tipo], c = listaCambios(tipo), ahora = new Date().toISOString();
   if(c.borrar.length) await fluReq("DELETE", K.tabla, "id=in.(" + c.borrar.join(",") + ")");
   await Promise.all(c.cambiadas.map(function(g){
-    return fluReq("PATCH", K.tabla, "id=eq." + g.id, { concepto:g.concepto, monto:montoDe(g.monto), pagado:!!g.pagado, updated_at:ahora });
+    return fluReq("PATCH", K.tabla, "id=eq." + g.id, conMes(tipo, g, { concepto:g.concepto, monto:montoDe(g.monto), pagado:!!g.pagado, updated_at:ahora }));
   }));
   if(c.nuevas.length) await fluReq("POST", K.tabla, "", c.nuevas.map(function(g){
-    return { position:g.position || 0, concepto:g.concepto, monto:montoDe(g.monto), pagado:!!g.pagado };
+    return conMes(tipo, g, { position:g.position || 0, concepto:g.concepto, monto:montoDe(g.monto), pagado:!!g.pagado });
   }));
   // releer para tener los id nuevos y la foto al día
   FLU[tipo] = await fluReq("GET", K.tabla, "select=*&order=position.asc,id.asc");
+  if(tipo === "gastos" && FLU.mesAuto) FLU.gastos.forEach(function(g){ g.pagado = g.pagado_mes === mesActual(); });
   FLU.orig[tipo] = clonar(FLU[tipo]); FLU.borrar[tipo] = [];
 }
 async function guardarProy(){
