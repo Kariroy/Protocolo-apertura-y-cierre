@@ -243,6 +243,28 @@ create table public.balance_otros (
 );
 
 
+-- 019: Arqueo de caja (Administración → Arqueo de caja). Un arqueo por cierre (fecha + turno).
+-- billetes = { "2000": 5, "1000": 48, … } (cantidad por valor)
+-- tarjetas = [{ "tipo": "Visa BPS", "monto": 550, "propina": 50 }, …] (cobrado con propina y su propina)
+-- propina_en_caja = la propina en efectivo está dentro del efectivo contado (se descuenta).
+-- La propina (tarjetas + efectivo) se suma por semana y se reparte por día. Los totales los calcula la app.
+create table public.arqueos (
+  id bigint generated always as identity not null,
+  fecha date not null,
+  turno text default 'Día completo',
+  responsable text,
+  billetes jsonb not null default '{}'::jsonb,
+  tarjetas jsonb not null default '[]'::jsonb,
+  propina_efectivo numeric not null default 0,
+  propina_en_caja boolean not null default false,
+  created_at timestamp with time zone not null default now(),
+  updated_at timestamp with time zone not null default now(),
+  constraint arqueos_pkey primary key (id)
+);
+
+create index arqueos_fecha_idx on public.arqueos (fecha desc);
+
+
 -- ============ Tabla de prueba (ninguna app la usa; se puede borrar) ============
 
 create table public.notas_prueba (
@@ -275,6 +297,7 @@ alter table public.balances             enable row level security;
 alter table public.balance_gastos       enable row level security;
 alter table public.balance_proyeccion   enable row level security;
 alter table public.balance_otros        enable row level security;
+alter table public.arqueos              enable row level security;
 alter table public.notas_prueba         enable row level security;
 
 create policy "acceso publico protocolos_items" on public.protocolos_items
@@ -310,6 +333,8 @@ create policy "acceso publico balance_gastos" on public.balance_gastos
 create policy "acceso publico balance_proyeccion" on public.balance_proyeccion
   as permissive for all to anon using (true) with check (true);
 create policy "acceso publico balance_otros" on public.balance_otros
+  as permissive for all to anon using (true) with check (true);
+create policy "acceso publico arqueos" on public.arqueos
   as permissive for all to anon using (true) with check (true);
 create policy "acceso publico prueba" on public.notas_prueba
   as permissive for all to public using (true) with check (true);
