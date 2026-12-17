@@ -201,6 +201,31 @@ create table public.balances (
 );
 
 
+-- 015: Gastos fijos del mes (pestaña Balance). "Nuevo mes" pone pagado = false en todas.
+create table public.balance_gastos (
+  id bigint generated always as identity not null,
+  position integer not null default 0,
+  concepto text not null,
+  monto numeric not null default 0,      -- monto mensual
+  pagado boolean not null default false,
+  updated_at timestamp with time zone not null default now(),
+  constraint balance_gastos_pkey primary key (id)
+);
+
+-- 015: Datos de la proyección a fin de mes. Una sola fila (id = 1).
+-- recorte_pct y costo_pct en % (20 = 20 %). colchon null = total mensual de gastos fijos.
+create table public.balance_proyeccion (
+  id integer not null default 1,
+  ventas_30 numeric not null default 0,   -- ventas de los últimos 30 días (de Fudo)
+  recorte_pct numeric not null default 20,
+  costo_pct numeric not null default 30,
+  colchon numeric,
+  updated_at timestamp with time zone not null default now(),
+  constraint balance_proyeccion_pkey primary key (id),
+  constraint balance_proyeccion_una_fila check (id = 1)
+);
+
+
 -- ============ Tabla de prueba (ninguna app la usa; se puede borrar) ============
 
 create table public.notas_prueba (
@@ -230,6 +255,8 @@ alter table public.pedidos_borrador     enable row level security;
 alter table public.stock_categorias     enable row level security;
 alter table public.guias_estado         enable row level security;
 alter table public.balances             enable row level security;
+alter table public.balance_gastos       enable row level security;
+alter table public.balance_proyeccion   enable row level security;
 alter table public.notas_prueba         enable row level security;
 
 create policy "acceso publico protocolos_items" on public.protocolos_items
@@ -259,6 +286,10 @@ create policy "acceso publico stock_categorias" on public.stock_categorias
 create policy "acceso publico guias_estado" on public.guias_estado
   as permissive for all to anon using (true) with check (true);
 create policy "acceso publico balances" on public.balances
+  as permissive for all to anon using (true) with check (true);
+create policy "acceso publico balance_gastos" on public.balance_gastos
+  as permissive for all to anon using (true) with check (true);
+create policy "acceso publico balance_proyeccion" on public.balance_proyeccion
   as permissive for all to anon using (true) with check (true);
 create policy "acceso publico prueba" on public.notas_prueba
   as permissive for all to public using (true) with check (true);
