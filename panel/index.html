@@ -1110,15 +1110,27 @@ async function loadBalance(){
 }
 
 function montoDe(v){
+  // acepta cualquier formato: 120.244,04 · 120,244.04 · 120244,04 · 120244.04 · $ 1.800 · 1,800 · -500
   if(typeof v === "number") return v;
-  var s = String(v == null ? "" : v).replace(/[\s$]/g, "");
+  var s = String(v == null ? "" : v).replace(/[^\d.,-]/g, "");
+  var neg = /^-|-$/.test(s) || /^\s*\(.*\)\s*$/.test(String(v || ""));
+  s = s.replace(/-/g, "");
   if(!s) return 0;
-  if(s.indexOf(",") >= 0 && s.indexOf(".") >= 0){
-    if(s.lastIndexOf(",") > s.lastIndexOf(".")) s = s.replace(/\./g, "").replace(",", ".");
-    else s = s.replace(/,/g, "");
-  } else s = s.replace(",", ".");
-  var n = parseFloat(s); return isNaN(n) ? 0 : n;
+  var ip = s.lastIndexOf("."), ic = s.lastIndexOf(",");
+  var dec = -1;   // posición del separador decimal (-1 = no hay)
+  if(ip >= 0 && ic >= 0) dec = Math.max(ip, ic);            // los dos: el último es el decimal
+  else if(ip >= 0 || ic >= 0){
+    var sep = ip >= 0 ? "." : ",", pos = Math.max(ip, ic);
+    var veces = s.split(sep).length - 1, desp = s.length - pos - 1;
+    // una sola vez y no seguido de exactamente 3 cifras (o con 0 adelante, ej. 0.500) = decimal; si no, miles
+    if(veces === 1 && (desp !== 3 || /^0?$/.test(s.slice(0, pos)))) dec = pos;
+  }
+  var ent = (dec >= 0 ? s.slice(0, dec) : s).replace(/[.,]/g, "");
+  var fr = dec >= 0 ? s.slice(dec + 1).replace(/[.,]/g, "") : "";
+  var n = parseFloat((ent || "0") + (fr ? "." + fr : ""));
+  return isNaN(n) ? 0 : (neg ? -n : n);
 }
+function montoTexto(n){ return (Math.round(n * 100) / 100).toLocaleString("es-UY", { minimumFractionDigits:2, maximumFractionDigits:2 }); }
 function plata(n){ return "$ " + (Math.round(n * 100) / 100).toLocaleString("es-UY", { minimumFractionDigits:2, maximumFractionDigits:2 }); }
 function plataCorta(n){ var a = Math.abs(n); if(a >= 1e6) return (n / 1e6).toLocaleString("es-UY", { maximumFractionDigits:1 }) + " M"; if(a >= 1e3) return Math.round(n / 1e3) + " k"; return String(Math.round(n)); }
 function balTotales(b){
@@ -1138,8 +1150,8 @@ function balFormNuevo(){
 }
 function balFormDe(b){
   return { id:b.id, fecha:String(b.fecha).slice(0,10),
-    activos:(b.activos || []).map(function(a){ return { nombre:a.nombre || "", monto:String(a.monto), cobrar:!!a.cobrar }; }),
-    pasivos:(b.pasivos || []).map(function(p){ return { nombre:p.nombre || "", monto:String(p.monto) }; }),
+    activos:(b.activos || []).map(function(a){ return { nombre:a.nombre || "", monto:montoTexto(montoDe(a.monto)), cobrar:!!a.cobrar }; }),
+    pasivos:(b.pasivos || []).map(function(p){ return { nombre:p.nombre || "", monto:montoTexto(montoDe(p.monto)) }; }),
     nota:b.nota || "" };
 }
 
@@ -1195,8 +1207,12 @@ function balFormEl(){
       var nom = el("input", { cls:"bal-in", type:"text", value:r.nombre, placeholder: esPas ? "A quién / qué" : "Cuenta", "aria-label":"Nombre" });
       nom.addEventListener("input", function(){ r.nombre = nom.value; });
       var m = el("input", { cls:"bal-in m", type:"text", inputmode:"decimal", value:r.monto,
-        placeholder: r.prev != null ? String(r.prev) : "0", "aria-label":"Monto" + (r.nombre ? " " + r.nombre : "") });
+        placeholder: r.prev != null ? montoTexto(montoDe(r.prev)) : "0", "aria-label":"Monto" + (r.nombre ? " " + r.nombre : "") });
       m.addEventListener("input", function(){ r.monto = m.value; totales(); });
+      // al salir del campo (o al pegar) se reescribe en el formato del local: 120.244,04
+      function normalizar(){ if(String(m.value).trim() === "") return; m.value = montoTexto(montoDe(m.value)); r.monto = m.value; totales(); }
+      m.addEventListener("blur", normalizar);
+      m.addEventListener("paste", function(){ setTimeout(normalizar, 0); });
       var x = el("button", { cls:"bal-x", type:"button", title:"Quitar fila", text:"×",
         onClick:function(){ arr.splice(i, 1); render(); } });
       var row = el("div", { cls:"bal-row" + (esPas ? " pas" : "") }, nom, m);
@@ -1223,7 +1239,7 @@ function balFormEl(){
   var hayPrev = F.activos.concat(F.pasivos).some(function(r){ return r.prev != null && r.monto === ""; });
   var act = el("div", { cls:"bal-act" }, el("span", { cls:"bal-msg" + (BAL.msgErr ? " err" : ""), text:BAL.msg }));
   if(hayPrev) act.appendChild(el("button", { cls:"btn ghost", type:"button", text:"Repetir montos anteriores",
-    onClick:function(){ F.activos.concat(F.pasivos).forEach(function(r){ if(r.prev != null && r.monto === "") r.monto = String(r.prev); }); render(); } }));
+    onClick:function(){ F.activos.concat(F.pasivos).forEach(function(r){ if(r.prev != null && r.monto === "") r.monto = montoTexto(montoDe(r.prev)); }); render(); } }));
   var g = el("button", { cls:"btn", type:"button", text: BAL.guardando ? "Guardando…" : "Guardar balance", onClick:balGuardar });
   if(BAL.guardando) g.disabled = true;
   act.appendChild(g);
