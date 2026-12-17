@@ -471,12 +471,12 @@ function balFormDe(b){
 }
 
 /* ---------- Flujo de caja: gastos fijos del mes + proyección a fin de mes (migración 015) ----------
-   Plata libre hoy = activos − pasivos (último balance guardado) − gastos fijos que faltan pagar.
+   Plata libre hoy = activos − pasivos (último balance guardado) − gastos fijos que faltan pagar − otros a pagar no pagados (balance_otros, migración 016).
    Venta resto del mes = ventas 30 días / 30 × días que quedan (incluye hoy).
    Pesimista: venta ajustada = venta resto × (1 − recorte) · Normal: sin recorte.
    Plata a fin de mes = libre hoy + venta ajustada − venta ajustada × costo de mercadería.
    Libre para usar = plata a fin de mes − colchón (colchón vacío = total mensual de gastos fijos). */
-var FLU = { gastos:null, proy:null, proyExiste:false, err:null };
+var FLU = { gastos:null, otros:null, proy:null, proyExiste:false, err:null, errOtros:null };
 
 async function fluReq(metodo, tabla, query, cuerpo, devolver){
   var url = SUPABASE_URL.replace(/\/+$/, "") + "/rest/v1/" + tabla + (query ? "?" + query : "");
@@ -500,6 +500,9 @@ async function loadFlujo(){
     FLU.proy = r[1][0] || { ventas_30:0, recorte_pct:20, costo_pct:30, colchon:null };
     FLU.err = null;
   }catch(e){ FLU.err = e.sinTabla ? "sin-tabla" : e.message; }
+  // Otros a pagar (migración 016): si falla, el resto sigue andando
+  try{ FLU.otros = await fluReq("GET", "balance_otros", "select=*&order=position.asc,id.asc"); FLU.errOtros = null; }
+  catch(e){ FLU.otros = null; FLU.errOtros = e.sinTabla ? "sin-tabla" : e.message; }
 }
 
 function pctDe(v){ var n = montoDe(v); if(n > 0 && n < 1) n = n * 100; return Math.round(n * 100) / 100; }
@@ -512,8 +515,10 @@ function fluCalc(){
   var g = FLU.gastos || [], P = FLU.proy || {};
   var total = 0, falta = 0;
   g.forEach(function(x){ var m = montoDe(x.monto); total += m; if(!x.pagado) falta += m; });
+  var otrosTotal = 0, otrosFalta = 0;
+  (FLU.otros || []).forEach(function(x){ var m = montoDe(x.monto); otrosTotal += m; if(!x.pagado) otrosFalta += m; });
   var ult = (DATA.balance || [])[0], t = ult ? balTotales(ult) : null;
-  var libre = t ? t.act - t.pas - falta : null;
+  var libre = t ? t.act - t.pas - falta - otrosFalta : null;
   var d = diasQuedan();
   var v30 = montoDe(P.ventas_30), porDia = v30 / 30, resto = porDia * d.quedan;
   var rec = montoDe(P.recorte_pct) / 100, costo = montoDe(P.costo_pct) / 100;
@@ -523,7 +528,7 @@ function fluCalc(){
     var fin = libre == null ? null : libre + aj - cm;
     return { nombre:nombre, recorte:recorte, ajustada:aj, costo:cm, fin:fin, colchon:colchon, usar: fin == null ? null : fin - colchon };
   }
-  return { total:total, falta:falta, pagado:total - falta, ult:ult, t:t, libre:libre, dias:d, v30:v30, porDia:porDia, resto:resto,
+  return { total:total, falta:falta, pagado:total - falta, otrosTotal:otrosTotal, otrosFalta:otrosFalta, ult:ult, t:t, libre:libre, dias:d, v30:v30, porDia:porDia, resto:resto,
     rec:rec, costoPct:costo, colchon:colchon, colchonAuto:(P.colchon == null || P.colchon === ""),
     esc:[ esc("Pesimista", rec), esc("Normal", 0) ] };
 }
@@ -539,7 +544,7 @@ function balFinEl(){
   g.appendChild(el("div", { cls:"bal-esc hoy" },
     el("div", { cls:"eh", text:"Plata libre hoy" }),
     el("div", { cls:"ev " + (c.libre < 0 ? "neg" : ""), text:plata(c.libre) }),
-    el("div", { cls:"en" }, "Activos " + plata(c.t.act) + " − pasivos " + plata(c.t.pas) + " − gastos sin pagar " + plata(c.falta)),
+    el("div", { cls:"en" }, "Activos " + plata(c.t.act) + " − pasivos " + plata(c.t.pas) + " − gastos fijos sin pagar " + plata(c.falta) + (FLU.otros ? " − otros a pagar " + plata(c.otrosFalta) : "")),
     el("div", { cls:"en", text:"Según el balance del " + fechaLarga(c.ult.fecha) })));
   c.esc.forEach(function(e){
     g.appendChild(el("div", { cls:"bal-esc" },
@@ -560,10 +565,17 @@ function fluRefrescar(){
   var a = $("bal-fin"); if(a) a.replaceWith(balFinEl());
   var b = $("bal-proy-calc"); if(b) b.replaceWith(proyCalcEl());
   var c = $("gas-sum"); if(c) c.replaceWith(gasSumEl());
+  var d = $("otr-sum"); if(d) d.replaceWith(otrSumEl());
 }
 function fluError(e){ toast("No se pudo guardar (" + e.message + ")"); }
 
-/* Gastos fijos del mes */
+/* Listas de pagos con casilla "Pagado": Gastos fijos del mes (balance_gastos) y Otros a pagar (balance_otros) */
+var PAGOS = {
+  gastos: { tabla:"balance_gastos", sumId:"gas-sum", nuevo:"Nuevo gasto", boton:"+ Gasto", vacio:"No hay gastos fijos cargados.",
+            quitar:"de los gastos fijos", etiqueta:"Monto mensual", nuevoMes:true },
+  otros:  { tabla:"balance_otros", sumId:"otr-sum", nuevo:"Nuevo pago", boton:"+ Pago", vacio:"No hay otros pagos pendientes.",
+            quitar:"de otros a pagar", etiqueta:"Monto", nuevoMes:false }
+};
 function gasSumEl(){
   var c = fluCalc();
   return el("div", { id:"gas-sum", cls:"gas-sum" },
@@ -571,53 +583,70 @@ function gasSumEl(){
     el("div", {}, el("span", { text:"Pagado" }), el("b", { text:plata(c.pagado) })),
     el("div", { cls:"falta" }, el("span", { text:"Falta pagar" }), el("b", { text:plata(c.falta) })));
 }
-function gastosEl(){
+function otrSumEl(){
+  var c = fluCalc();
+  return el("div", { id:"otr-sum", cls:"gas-sum" },
+    el("div", {}, el("span", { text:"Total" }), el("b", { text:plata(c.otrosTotal) })),
+    el("div", {}, el("span", { text:"Pagado" }), el("b", { text:plata(c.otrosTotal - c.otrosFalta) })),
+    el("div", { cls:"falta" }, el("span", { text:"Falta pagar" }), el("b", { text:plata(c.otrosFalta) })));
+}
+function gastosEl(){ return pagosEl("gastos"); }
+function otrosEl(){ return pagosEl("otros"); }
+function pagosEl(tipo){
+  var K = PAGOS[tipo], G = FLU[tipo];
   var box = el("div", { cls:"bal-form" });
-  box.appendChild(gasSumEl());
-  var G = FLU.gastos;
-  if(!G.length) box.appendChild(el("div", { cls:"empty", text:"No hay gastos fijos cargados." }));
+  box.appendChild(tipo === "gastos" ? gasSumEl() : otrSumEl());
+  if(!G.length) box.appendChild(el("div", { cls:"empty", text:K.vacio }));
   G.forEach(function(g){
     var ck = el("input", { type:"checkbox", title:"Pagado", "aria-label":"Pagado " + g.concepto }); ck.checked = !!g.pagado;
     var nom = el("input", { cls:"bal-in", type:"text", value:g.concepto, "aria-label":"Concepto" });
-    var m = el("input", { cls:"bal-in m", type:"text", inputmode:"decimal", value:montoTexto(montoDe(g.monto)), "aria-label":"Monto mensual " + g.concepto });
+    var m = el("input", { cls:"bal-in m", type:"text", inputmode:"decimal", value:montoTexto(montoDe(g.monto)), "aria-label":K.etiqueta + " " + g.concepto });
     var row = el("div", { cls:"gas-row" + (g.pagado ? " pag" : "") }, el("label", { cls:"gas-ck" }, ck), nom, m);
     ck.addEventListener("change", function(){
       g.pagado = ck.checked; row.classList.toggle("pag", g.pagado); fluRefrescar();
-      fluReq("PATCH", "balance_gastos", "id=eq." + g.id, { pagado:g.pagado, updated_at:new Date().toISOString() }).catch(fluError);
+      fluReq("PATCH", K.tabla, "id=eq." + g.id, { pagado:g.pagado, updated_at:new Date().toISOString() }).catch(fluError);
     });
     nom.addEventListener("change", function(){
       var v = espaciosB(nom.value); if(!v){ nom.value = g.concepto; return; }
       g.concepto = v; nom.value = v;
-      fluReq("PATCH", "balance_gastos", "id=eq." + g.id, { concepto:v, updated_at:new Date().toISOString() }).catch(fluError);
+      fluReq("PATCH", K.tabla, "id=eq." + g.id, { concepto:v, updated_at:new Date().toISOString() }).catch(fluError);
     });
     m.addEventListener("input", function(){ g.monto = montoDe(m.value); fluRefrescar(); });
-    function guardarMonto(){
+    m.addEventListener("change", function(){
       g.monto = Math.round(montoDe(m.value) * 100) / 100; m.value = montoTexto(g.monto); fluRefrescar();
-      fluReq("PATCH", "balance_gastos", "id=eq." + g.id, { monto:g.monto, updated_at:new Date().toISOString() }).catch(fluError);
-    }
-    m.addEventListener("change", guardarMonto);
+      fluReq("PATCH", K.tabla, "id=eq." + g.id, { monto:g.monto, updated_at:new Date().toISOString() }).catch(fluError);
+    });
     m.addEventListener("paste", function(){ setTimeout(function(){ m.value = montoTexto(montoDe(m.value)); g.monto = montoDe(m.value); fluRefrescar(); }, 0); });
-    row.appendChild(el("button", { cls:"bal-x", type:"button", title:"Quitar gasto", text:"×", onClick:async function(){
-      if(!confirm("¿Quitar \"" + g.concepto + "\" de los gastos fijos?")) return;
-      try{ await fluReq("DELETE", "balance_gastos", "id=eq." + g.id); G.splice(G.indexOf(g), 1); render(); }catch(e){ fluError(e); }
+    row.appendChild(el("button", { cls:"bal-x", type:"button", title:"Borrar", text:"×", onClick:async function(){
+      if(!confirm("¿Borrar \"" + g.concepto + "\" " + K.quitar + "?")) return;
+      try{ await fluReq("DELETE", K.tabla, "id=eq." + g.id); G.splice(G.indexOf(g), 1); render(); }catch(e){ fluError(e); }
     } }));
     box.appendChild(row);
   });
-  box.appendChild(el("div", { cls:"bal-act" },
-    el("span", { cls:"bal-msg", text:"Se guarda solo al tildar o al salir de cada campo." }),
-    el("button", { cls:"btn ghost", type:"button", text:"Nuevo mes: desmarcar todo", onClick:async function(){
-      if(!G.some(function(x){ return x.pagado; })){ toast("No hay gastos marcados"); return; }
-      if(!confirm("¿Empezar un mes nuevo? Todos los gastos fijos quedan como no pagados.")) return;
-      try{ await fluReq("PATCH", "balance_gastos", "pagado=eq.true", { pagado:false, updated_at:new Date().toISOString() });
-        G.forEach(function(x){ x.pagado = false; }); render(); toast("Gastos desmarcados"); }catch(e){ fluError(e); }
-    } }),
-    el("button", { cls:"btn", type:"button", text:"+ Gasto", onClick:async function(){
-      var pos = G.reduce(function(mx, x){ return Math.max(mx, x.position || 0); }, 0) + 1;
-      try{ var r = await fluReq("POST", "balance_gastos", "", { position:pos, concepto:"Nuevo gasto", monto:0 }, true);
-        G.push(r[0]); render();
-        var ins = document.querySelectorAll(".gas-row input.bal-in:not(.m)"); var u = ins[ins.length - 1]; if(u){ u.focus(); u.select(); }
-      }catch(e){ fluError(e); }
-    } })));
+  var acciones = el("div", { cls:"bal-act" }, el("span", { cls:"bal-msg", text:"Se guarda solo al tildar o al salir de cada campo." }));
+  if(K.nuevoMes) acciones.appendChild(el("button", { cls:"btn ghost", type:"button", text:"Nuevo mes: desmarcar todo", onClick:async function(){
+    if(!G.some(function(x){ return x.pagado; })){ toast("No hay gastos marcados"); return; }
+    if(!confirm("¿Empezar un mes nuevo? Todos los gastos fijos quedan como no pagados.")) return;
+    try{ await fluReq("PATCH", K.tabla, "pagado=eq.true", { pagado:false, updated_at:new Date().toISOString() });
+      G.forEach(function(x){ x.pagado = false; }); render(); toast("Gastos desmarcados"); }catch(e){ fluError(e); }
+  } }));
+  else acciones.appendChild(el("button", { cls:"btn ghost", type:"button", text:"Borrar los pagados", onClick:async function(){
+    var pag = G.filter(function(x){ return x.pagado; });
+    if(!pag.length){ toast("No hay pagos marcados"); return; }
+    if(!confirm("¿Borrar " + pag.length + " pago" + (pag.length === 1 ? "" : "s") + " ya pagado" + (pag.length === 1 ? "" : "s") + "?")) return;
+    try{ await fluReq("DELETE", K.tabla, "id=in.(" + pag.map(function(x){ return x.id; }).join(",") + ")");
+      FLU[tipo] = G.filter(function(x){ return !x.pagado; }); render(); toast("Pagados borrados"); }catch(e){ fluError(e); }
+  } }));
+  acciones.appendChild(el("button", { cls:"btn", type:"button", text:K.boton, onClick:async function(){
+    var pos = G.reduce(function(mx, x){ return Math.max(mx, x.position || 0); }, 0) + 1;
+    try{ var r = await fluReq("POST", K.tabla, "", { position:pos, concepto:K.nuevo, monto:0 }, true);
+      G.push(r[0]); render();
+      var sec = $("pagos-" + tipo); var ins = sec ? sec.querySelectorAll(".gas-row input.bal-in:not(.m)") : [];
+      var u = ins[ins.length - 1]; if(u){ u.focus(); u.select(); }
+    }catch(e){ fluError(e); }
+  } }));
+  box.appendChild(acciones);
+  box.id = "pagos-" + tipo;
   return box;
 }
 
@@ -708,6 +737,11 @@ function renderBalance(pane){
   if(!FLU.err && FLU.gastos){
     cont.appendChild(el("h2", { cls:"sec", text:"Gastos fijos del mes" }));
     cont.appendChild(gastosEl());
+    cont.appendChild(el("h2", { cls:"sec", text:"Otros a pagar" }));
+    if(FLU.otros) cont.appendChild(otrosEl());
+    else if(FLU.errOtros === "sin-tabla") cont.appendChild(el("div", { cls:"aviso" }, el("b", { text:"Falta la tabla de otros a pagar. " }),
+      "Hay que correr una vez supabase/016_balance_otros.sql en Supabase → SQL Editor y después tocar Actualizar."));
+    else cont.appendChild(el("div", { cls:"aviso" }, el("b", { text:"No se pudieron cargar los otros a pagar. " }), "(" + FLU.errOtros + ")"));
     cont.appendChild(el("h2", { cls:"sec", text:"Proyección a fin de mes" }));
     cont.appendChild(proyEl());
   }
