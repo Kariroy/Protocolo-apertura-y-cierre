@@ -265,6 +265,28 @@ create table public.arqueos (
 create index arqueos_fecha_idx on public.arqueos (fecha desc);
 
 
+-- 020: Cierre de mes (Administración → Cierre de mes). Una fila por mes ('YYYY-MM').
+-- gastos = [{ "categoria": "Mercadería", "concepto": "Insumos", "monto": 42537 }, …]
+--   categoria = categoría de gastos de Fudo, concepto = subcategoría. "Inversión" queda fuera del resultado operativo.
+--   Filas guardadas antes de las categorías de Fudo traen solo { concepto, monto, inversion }: la app las ubica sola.
+-- La comisión de PedidosYa (pdy_ventas × pdy_comision_pct) se suma a Comisiones. Los totales los calcula la app.
+create table public.cierres_mes (
+  id bigint generated always as identity not null,
+  mes text not null,
+  ventas numeric not null default 0,
+  dias integer,
+  gastos jsonb not null default '[]'::jsonb,
+  pdy_ventas numeric not null default 0,
+  pdy_comision_pct numeric not null default 35,
+  pdy_mercaderia_pct numeric not null default 30,
+  meta_excedente_pct numeric not null default 20,
+  created_at timestamp with time zone not null default now(),
+  updated_at timestamp with time zone not null default now(),
+  constraint cierres_mes_pkey primary key (id),
+  constraint cierres_mes_mes_key unique (mes)
+);
+
+
 -- ============ Tabla de prueba (ninguna app la usa; se puede borrar) ============
 
 create table public.notas_prueba (
