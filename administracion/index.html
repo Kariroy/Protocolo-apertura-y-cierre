@@ -1625,7 +1625,7 @@ function arqFormEl(){
     el("thead", {}, el("tr", {}, el("th", { text:"Valor" }), el("th", { cls:"num", text:"Cantidad" }), el("th", { cls:"num", text:"Total" }))), tb);
   ARQ_DEN.forEach(function(d){
     var c = arqCant(F.billetes[d]);
-    var inp = el("input", { cls:"bal-in m", type:"text", inputmode:"numeric", value: c ? String(c) : "", placeholder:"0", "aria-label":"Cantidad de $" + d });
+    var inp = el("input", { cls:"bal-in m", type:"text", inputmode:"numeric", value: c ? String(c) : "", placeholder:"0", enterkeyhint:"next", "data-col":"cnt", "aria-label":"Cantidad de $" + d });
     var tot = el("td", { cls:"num", text:plata(d * c) });
     var tr = el("tr", { cls: c ? "" : "cero" }, el("td", { cls:"den" }, "$ " + d.toLocaleString("es-UY"), ARQ_MONEDA[d] ? el("small", { text:"moneda" }) : null));
     function poner(n){
@@ -1649,18 +1649,18 @@ function arqFormEl(){
   var ttb = el("tbody");
   var ttbl = el("table", { cls:"arq-tbl arq-tar" },
     el("thead", {}, el("tr", {}, el("th", { text:"Tipo" }), el("th", { cls:"num", text:"Cobrado" }), el("th", { cls:"num", text:"Propina" }), el("th", { cls:"num", text:"Total" }), el("th"))), ttb);
-  function monto(obj, key, label){
-    var m = el("input", { cls:"bal-in m", type:"text", inputmode:"decimal", value:obj[key], placeholder:"0", "aria-label":label });
+  function monto(obj, key, label, col){
+    var m = el("input", { cls:"bal-in m", type:"text", inputmode:"decimal", value:obj[key], placeholder:"0", enterkeyhint:"next", "data-col":col, "aria-label":label });
     m.addEventListener("input", function(){ obj[key] = m.value; cambio(); });
     m.addEventListener("blur", function(){ if(String(m.value).trim() === ""){ obj[key] = ""; return; } m.value = montoTexto(montoDe(m.value)); obj[key] = m.value; cambio(); });
     return m;
   }
   F.tarjetas.forEach(function(t, i){
-    var tipo = el("input", { cls:"bal-in", type:"text", value:t.tipo, placeholder:"Tarjeta", "aria-label":"Tipo de tarjeta" });
+    var tipo = el("input", { cls:"bal-in", type:"text", value:t.tipo, placeholder:"Tarjeta", enterkeyhint:"next", "data-col":"ttipo", "aria-label":"Tipo de tarjeta" });
     tipo.addEventListener("input", function(){ t.tipo = tipo.value; arqGuardarBorrador(); });
     var net = el("td", { cls:"num arq-net", "data-i":String(i) });
-    ttb.appendChild(el("tr", {}, el("td", {}, tipo), el("td", {}, monto(t, "monto", "Cobrado con " + (t.tipo || "tarjeta"))),
-      el("td", {}, monto(t, "propina", "Propina con " + (t.tipo || "tarjeta"))), net,
+    ttb.appendChild(el("tr", {}, el("td", {}, tipo), el("td", {}, monto(t, "monto", "Cobrado con " + (t.tipo || "tarjeta"), "tcob")),
+      el("td", {}, monto(t, "propina", "Propina con " + (t.tipo || "tarjeta"), "tprop")), net,
       el("td", {}, el("button", { cls:"bal-x", type:"button", text:"×", title:"Quitar", style:"width:7mm",
         onClick:function(){ F.tarjetas.splice(i, 1); arqGuardarBorrador(); render(); } }))));
   });
@@ -1672,7 +1672,7 @@ function arqFormEl(){
   /* propina en efectivo */
   block.appendChild(el("h3", { cls:"bal-st", text:"Propina en efectivo" }));
   var ptb = el("tbody");
-  ptb.appendChild(el("tr", {}, el("td", { text:"Propina en efectivo" }), el("td", { style:"width:34mm" }, monto(F, "propina_efectivo", "Propina en efectivo"))));
+  ptb.appendChild(el("tr", {}, el("td", { text:"Propina en efectivo" }), el("td", { style:"width:34mm" }, monto(F, "propina_efectivo", "Propina en efectivo", "pef"))));
   block.appendChild(el("table", { cls:"arq-tbl" }, ptb));
   var enCaja = el("input", { type:"checkbox" }); enCaja.checked = !!F.propina_en_caja;
   enCaja.addEventListener("change", function(){ F.propina_en_caja = enCaja.checked; cambio(); });
@@ -1686,8 +1686,24 @@ function arqFormEl(){
   var limpiar = el("button", { cls:"btn ghost", type:"button", text:"Empezar de cero",
     onClick:function(){ if(!arqVacio(F) && !confirm("¿Borrar lo cargado y empezar un arqueo nuevo?")) return; ARQ.form = arqFormNuevo(); arqBorrarBorrador(); ARQ.msg = ""; render(); } });
   block.appendChild(el("div", { cls:"bal-save" }, el("span", { cls:"bal-msg" + (ARQ.msgErr ? " err" : ""), text:ARQ.msg }), limpiar, g));
+  block.addEventListener("keydown", arqEnter);
   setTimeout(arqCuentas, 0);
   return block;
+}
+
+/* Enter = bajar a la fila de abajo en la misma columna (billetes, cobrado, propina…).
+   Al terminar una columna sigue con la próxima: billetes → cobrado → propina tarjeta → propina efectivo. */
+var ARQ_COLS = ["cnt", "tcob", "tprop", "pef"];
+function arqEnter(e){
+  if(e.key !== "Enter" || e.isComposing) return;
+  var t = e.target; var col = t && t.getAttribute && t.getAttribute("data-col"); if(!col) return;
+  e.preventDefault();
+  var blk = e.currentTarget;
+  var misma = Array.prototype.slice.call(blk.querySelectorAll('input[data-col="' + col + '"]'));
+  var sig = misma[misma.indexOf(t) + 1];
+  for(var i = ARQ_COLS.indexOf(col) + 1; !sig && i > 0 && i < ARQ_COLS.length; i++) sig = blk.querySelector('input[data-col="' + ARQ_COLS[i] + '"]');
+  if(sig){ sig.focus(); try{ sig.select(); }catch(er){} sig.scrollIntoView({ block:"nearest" }); }
+  else t.blur();
 }
 
 function arqCuentas(){
