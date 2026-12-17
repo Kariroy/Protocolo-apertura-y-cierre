@@ -311,6 +311,20 @@
   .bal-det td.num{text-align:right;font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums}
   .bal-det tr.t td{font-weight:700;border-bottom:none}
   @media (max-width:480px){ .bal-row{grid-template-columns:1fr 26mm auto 7mm} .bal-row.pas{grid-template-columns:1fr 26mm 7mm} .bal-res{grid-template-columns:1fr} }
+  /* Cierre de mes */
+  .cie-nav{display:flex;align-items:center;gap:2mm;margin-bottom:2mm}
+  .cie-nav .bal-x{width:9mm;height:9mm;font-size:12pt}
+  .cie-mes{flex:1;text-align:center;font:700 15pt/1.1 Archivo,sans-serif}
+  .cie-head,.cie-row{display:grid;grid-template-columns:minmax(0,1fr) 31mm 18mm auto 7mm;gap:1.4mm;align-items:center}
+  .cie-row{margin-bottom:1.4mm}
+  .cie-head{font:700 7pt/1.2 'IBM Plex Mono',monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:1.4mm}
+  .cie-head span:nth-child(2),.cie-head span:nth-child(3){text-align:right}
+  .cie-pc{font:600 9pt/1 'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums;text-align:right;color:var(--muted);white-space:nowrap}
+  .cie-row .cob{display:flex;align-items:center;gap:1mm;font:600 7pt/1 'IBM Plex Mono',monospace;text-transform:uppercase;color:var(--muted);cursor:pointer;white-space:nowrap}
+  .cie-neg .v,tr.cie-neg td{color:var(--warn)}
+  #cie-calc{margin-top:3mm}
+  .regrow.cie-on{background:var(--chip)}
+  @media (max-width:480px){ .cie-head{display:none} .cie-row{grid-template-columns:minmax(0,1fr) 16mm auto 7mm;gap:1mm;margin-bottom:2.6mm} .cie-row>input:first-child{grid-column:1/-1} .cie-mes{font-size:12pt} }
   /* Arqueo de caja */
   .arq-tbl{width:100%;border-collapse:collapse;font-size:10.5pt}
   .arq-tbl th{font:700 7pt/1.2 'IBM Plex Mono',monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);
@@ -468,7 +482,7 @@ function openPanel(){ $("view-pin").hidden = true; $("view-panel").hidden = fals
 async function loadAll(){
   DATA = { balance:null }; ERR = { balance:null };
   render();
-  await Promise.all([loadBalance(), loadFlujo(), loadArqueos()]);
+  await Promise.all([loadBalance(), loadFlujo(), loadArqueos(), loadCierres()]);
   $("upd").textContent = "Actualizado " + hora(new Date().toISOString());
   render();
 }
@@ -479,7 +493,7 @@ $("sec-back").addEventListener("click", function(e){ e.preventDefault(); if(hist
 function irA(sec){ location.hash = sec; }
 function renderMenu(pane){
   var g = el("div", { cls:"menu-grid" });
-  [["balance", "Balance", "Proyección, balance semanal y gastos fijos"],
+  [["balance", "Balance", "Proyección, balance semanal, gastos fijos y cierre de mes"],
    ["arqueo", "Arqueo de caja", "Contar billetes, tarjetas y registrar la propina de cada cierre"]].forEach(function(m){
     g.appendChild(el("button", { cls:"menu-card", type:"button", onClick:function(){ irA(m[0]); } },
       el("span", { cls:"mt", text:m[1] }), el("span", { cls:"md", text:m[2] }), el("span", { cls:"mg", text:"Entrar →" })));
@@ -851,13 +865,13 @@ function renderBalance(pane){
 }
 function bloqueEl(lista, tl){
   var hayFlu = !FLU.err && FLU.gastos;
-  if(!hayFlu) BAL.tab = "balance";
+  if(!hayFlu && BAL.tab !== "cierre") BAL.tab = "balance";
   var wrap = el("div", { cls:"bal-wrap" });
   var tabs = el("div", { cls:"btabs", role:"tablist" });
-  [["proy", "Proyección"], ["balance", BAL.form.id ? "Balance (editando)" : "Balance"], ["gastos", "Gastos fijos"]].forEach(function(t){
+  [["proy", "Proyección"], ["balance", BAL.form.id ? "Balance (editando)" : "Balance"], ["gastos", "Gastos fijos"], ["cierre", "Cierre de mes"]].forEach(function(t){
     var b = el("button", { cls:"btab", role:"tab", type:"button", "data-sub":t[0], "aria-selected":String(BAL.tab === t[0]), text:t[1],
       onClick:function(){ BAL.tab = t[0]; render(); } });
-    if(t[0] !== "balance" && !hayFlu) b.disabled = true;
+    if(t[0] !== "balance" && t[0] !== "cierre" && !hayFlu) b.disabled = true;
     tabs.appendChild(b);
   });
   wrap.appendChild(tabs);
@@ -877,6 +891,11 @@ function bloqueEl(lista, tl){
     block.appendChild(el("p", { cls:"bal-edit", text: BAL.form.id ? "Editando el balance del " + fechaLarga(BAL.form.fecha)
       : (lista.length ? "Arranca con los datos del " + fechaLarga(lista[0].fecha) + ": cambiá lo que se movió y borrá lo que ya no va." : "Primer balance: cargá los montos.") }));
     block.appendChild(balFormEl());
+  } else if(BAL.tab === "cierre"){
+    if(CIE.err === "sin-tabla") block.appendChild(el("div", { cls:"aviso" }, el("b", { text:"Falta crear la tabla del cierre de mes. " }),
+      "Hay que correr una vez supabase/020_cierres_mes.sql en Supabase → SQL Editor y después tocar Actualizar."));
+    else if(CIE.err) block.appendChild(el("div", { cls:"aviso" }, el("b", { text:"No se pudieron cargar los cierres. " }), "(" + CIE.err + ")"));
+    else block.appendChild(cierreEl());
   } else {
     block.appendChild(el("h3", { cls:"bal-st", text:"Gastos fijos del mes" }));
     block.appendChild(gastosEl());
@@ -994,7 +1013,8 @@ function pendientes(){
   var p = { balance: balHayDatos(BAL.form), gastos:false, otros:false, proy:false };
   if(FLU.gastos){ p.gastos = listaCambios("gastos").hay; p.proy = proyCambio(); }
   if(FLU.otros) p.otros = listaCambios("otros").hay;
-  p.alguno = p.balance || p.gastos || p.otros || p.proy;
+  p.cierre = cieCambio();
+  p.alguno = p.balance || p.gastos || p.otros || p.proy || p.cierre;
   return p;
 }
 function actualizarPendientes(){
@@ -1003,9 +1023,10 @@ function actualizarPendientes(){
   var q = [];
   if(p.balance) q.push(BAL.form.id ? "balance del " + fechaLarga(BAL.form.fecha) : "balance del " + fechaLarga(BAL.form.fecha || hoyISO()));
   if(p.gastos) q.push("gastos fijos"); if(p.otros) q.push("otros a pagar"); if(p.proy) q.push("proyección");
+  if(p.cierre) q.push("cierre de " + cieMesTxt(CIE.mes));
   n.textContent = BAL.msg ? BAL.msg : (q.length ? "Sin guardar: " + q.join(" · ") : "Todo guardado");
   n.className = "bal-msg" + (BAL.msgErr ? " err" : (q.length && !BAL.msg ? " pend" : ""));
-  var marca = { balance:p.balance, gastos:p.gastos || p.otros, proy:p.proy };
+  var marca = { balance:p.balance, gastos:p.gastos || p.otros, proy:p.proy, cierre:p.cierre };
   document.querySelectorAll(".btabs .btab").forEach(function(b){ b.classList.toggle("dirty", !!marca[b.getAttribute("data-sub")]); });
   var g = $("bal-guardar"); if(g) g.disabled = BAL.guardando || !q.length;
 }
@@ -1067,6 +1088,7 @@ async function guardarTodo(){
   if(p.otros) await paso("otros a pagar", function(){ return guardarLista("otros"); });
   if(p.proy) await paso("proyección", guardarProy);
   if(p.balance) await paso("balance", guardarBalance);
+  if(p.cierre){ var cieN = "cierre de " + cieMesTxt(CIE.mes); await paso(cieN, async function(){ await guardarCierre(); }); }
   BAL.guardando = false;
   if(mal.length){ BAL.msg = "No se pudo guardar: " + mal.join(" · ") + (ok.length ? ". Sí se guardó: " + ok.join(", ") : ""); BAL.msgErr = true; }
   else { BAL.msg = "✓ Guardado: " + ok.join(", "); BAL.msgErr = false; toast("Guardado"); }
@@ -1195,6 +1217,214 @@ function balHist(lista, tl){
   return wrap;
 }
 
+
+/* ============ Cierre de mes ============
+   Tabla cierres_mes (migración 020): una fila por mes ('YYYY-MM').
+   gastos = [{ concepto, monto, inversion }]: las categorías van en cada mes; un mes nuevo arranca con las del último cierre.
+   La comisión de PedidosYa (ventas PedidosYa × %) se suma sola a los gastos. Los % son sobre las ventas totales del mes. */
+var CIE_MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+var CIE_DEF = ["Materia prima e insumos","Descartables","Software y herramientas","Publicidad","Alquiler y servicios","Impuestos","Sueldo dueño","Sueldo empleado","Mantenimiento y arreglos","Inversión"];
+var CIE = { lista:null, err:null, mes:null, form:null, orig:null, open:{}, pcts:[] };
+
+async function loadCierres(){
+  try{ CIE.lista = await fluReq("GET", "cierres_mes", "select=*&order=mes.desc"); CIE.err = null; }
+  catch(e){ CIE.lista = null; CIE.err = e.sinTabla ? "sin-tabla" : e.message; }
+  if(CIE.lista){
+    if(!CIE.mes) CIE.mes = CIE.lista.length ? CIE.lista[0].mes : cieMesAnterior(mesActual());
+    if(!CIE.form || !cieCambio()) cieAbrir(CIE.mes);
+  }
+}
+function cieMesAnterior(m){ var p = m.split("-").map(Number); var d = new Date(Date.UTC(p[0], p[1] - 2, 1)); return d.toISOString().slice(0, 7); }
+function cieMesSiguiente(m){ var p = m.split("-").map(Number); var d = new Date(Date.UTC(p[0], p[1], 1)); return d.toISOString().slice(0, 7); }
+function cieMesTxt(m){ var p = String(m).split("-"); return CIE_MESES[Number(p[1]) - 1] + " " + p[0]; }
+function cieDiasMes(m){ var p = m.split("-").map(Number); return new Date(Date.UTC(p[0], p[1], 0)).getUTCDate(); }
+function ciePct(n){ return isFinite(n) ? (Math.round(n * 100) / 100).toLocaleString("es-UY", { minimumFractionDigits:2, maximumFractionDigits:2 }) + " %" : "—"; }
+function cieFila(m){ return (CIE.lista || []).filter(function(r){ return r.mes === m; })[0]; }
+function cieAbrir(m){
+  CIE.mes = m;
+  var r = cieFila(m);
+  if(r){
+    CIE.form = { id:r.id, mes:r.mes, ventas:montoDe(r.ventas), dias:r.dias || null,
+      gastos:(r.gastos || []).map(function(g){ return { concepto:g.concepto, monto:montoDe(g.monto), inversion:!!g.inversion }; }),
+      pdy_ventas:montoDe(r.pdy_ventas), pdy_comision_pct:montoDe(r.pdy_comision_pct), pdy_mercaderia_pct:montoDe(r.pdy_mercaderia_pct),
+      meta_excedente_pct:r.meta_excedente_pct == null ? 20 : montoDe(r.meta_excedente_pct) };
+    CIE.orig = JSON.stringify(cieLimpio(CIE.form));
+  } else {
+    var base = (CIE.lista || []).filter(function(x){ return x.mes < m; })[0] || (CIE.lista || [])[0];
+    CIE.form = { id:null, mes:m, ventas:0, dias:null, base: base ? base.mes : null,
+      gastos: base ? (base.gastos || []).map(function(g){ return { concepto:g.concepto, monto:0, inversion:!!g.inversion }; })
+                   : CIE_DEF.map(function(c){ return { concepto:c, monto:0, inversion:c === "Inversión" }; }),
+      pdy_ventas:0, pdy_comision_pct: base ? montoDe(base.pdy_comision_pct) : 35, pdy_mercaderia_pct: base ? montoDe(base.pdy_mercaderia_pct) : 30,
+      meta_excedente_pct: base && base.meta_excedente_pct != null ? montoDe(base.meta_excedente_pct) : 20 };
+    CIE.orig = null;
+  }
+}
+function cieLimpio(F){
+  function r2(v){ return Math.round(montoDe(v) * 100) / 100; }
+  return { mes:F.mes, ventas:r2(F.ventas), dias:F.dias || null,
+    gastos:F.gastos.filter(function(g){ return espaciosB(g.concepto); }).map(function(g){ return { concepto:espaciosB(g.concepto), monto:r2(g.monto), inversion:!!g.inversion }; }),
+    pdy_ventas:r2(F.pdy_ventas), pdy_comision_pct:r2(F.pdy_comision_pct), pdy_mercaderia_pct:r2(F.pdy_mercaderia_pct), meta_excedente_pct:r2(F.meta_excedente_pct) };
+}
+function cieCambio(){
+  var F = CIE.form; if(!F || CIE.err) return false;
+  if(F.id) return JSON.stringify(cieLimpio(F)) !== CIE.orig;
+  return montoDe(F.ventas) > 0 || montoDe(F.pdy_ventas) > 0 || F.gastos.some(function(g){ return montoDe(g.monto) > 0; });
+}
+function cieCalc(F){
+  var ventas = montoDe(F.ventas), pv = montoDe(F.pdy_ventas);
+  var cats = 0, inv = 0;
+  F.gastos.forEach(function(g){ var m = montoDe(g.monto); cats += m; if(g.inversion) inv += m; });
+  var com = pv * montoDe(F.pdy_comision_pct) / 100, merc = pv * montoDe(F.pdy_mercaderia_pct) / 100;
+  var gas = cats + com, ex = ventas - gas, dias = F.dias || cieDiasMes(F.mes);
+  return { ventas:ventas, pv:pv, com:com, merc:merc, gas:gas, ex:ex, inv:inv, dias:dias, meta:montoDe(F.meta_excedente_pct),
+    pc:function(v){ return ventas ? v / ventas * 100 : NaN; } };
+}
+function cieTilesEl(){
+  var c = cieCalc(CIE.form);
+  return el("div", { id:"cie-tiles", cls:"tiles bal-tiles" },
+    tile("Ventas", plata(c.ventas), null, c.ventas ? "Promedio diario " + plata(c.ventas / c.dias) : "Cargá las ventas del mes"),
+    tile("Gastos", plata(c.gas), null, c.ventas ? ciePct(c.pc(c.gas)) + " de las ventas" : ""),
+    el("div", { cls:"tile" + (c.ex < 0 ? " cie-neg" : "") }, el("div", { cls:"k", text:"Excedente" }), el("div", { cls:"v", text:plata(c.ex) }),
+      el("div", { cls:"n", text: c.ventas ? ciePct(c.pc(c.ex)) + " · meta " + ciePct(c.meta) : "" })));
+}
+function cieCalcEl(){
+  var c = cieCalc(CIE.form);
+  var wrap = el("div", { id:"cie-calc", cls:"proy-calc" }), tb = el("table");
+  function fila(k, v, p, cls){ tb.appendChild(el("tr", cls ? { cls:cls } : {}, el("td", { text:k }), el("td", { cls:"num", text:v }), el("td", { cls:"num", text:p == null ? "" : p }))); }
+  fila("Comisión PedidosYa", plata(c.com), ciePct(c.pc(c.com)));
+  fila("Total gastos", plata(c.gas), ciePct(c.pc(c.gas)), "t");
+  fila("Excedente", plata(c.ex), ciePct(c.pc(c.ex)), "t" + (c.ex < 0 ? " cie-neg" : ""));
+  if(c.inv) fila("Excedente sin contar inversión", plata(c.ex + c.inv), ciePct(c.pc(c.ex + c.inv)));
+  fila("Promedio diario de ventas (" + c.dias + " días)", plata(c.ventas / c.dias), null);
+  wrap.appendChild(tb);
+  return wrap;
+}
+function ciePdyEl(){
+  var c = cieCalc(CIE.form);
+  var wrap = el("div", { id:"cie-pdy", cls:"proy-calc" }), tb = el("table");
+  function fila(k, v, cls){ tb.appendChild(el("tr", cls ? { cls:cls } : {}, el("td", { text:k }), el("td", { cls:"num", text:v }))); }
+  fila("Comisión (" + fmt(CIE.form.pdy_comision_pct) + " %)", "− " + plata(c.com));
+  fila("Después de comisión", plata(c.pv - c.com));
+  fila("Costo mercadería (" + fmt(CIE.form.pdy_mercaderia_pct) + " %)", "− " + plata(c.merc));
+  fila("Beneficio de ventas PedidosYa", plata(c.pv - c.com - c.merc), "t");
+  wrap.appendChild(tb);
+  return wrap;
+}
+function cieRefrescar(){
+  var c = cieCalc(CIE.form);
+  CIE.pcts.forEach(function(x){ x[1].textContent = c.ventas ? ciePct(c.pc(montoDe(x[0].monto))) : "—"; });
+  [["cie-tiles", cieTilesEl], ["cie-calc", cieCalcEl], ["cie-pdy", ciePdyEl]].forEach(function(p){ var n = $(p[0]); if(n) n.replaceWith(p[1]()); });
+  actualizarPendientes();
+}
+function cieIrMes(m){
+  if(cieCambio() && !confirm("Hay cambios sin guardar del cierre de " + cieMesTxt(CIE.mes) + ". ¿Descartarlos?")) return;
+  cieAbrir(m); BAL.msg = ""; render();
+}
+function cierreEl(){
+  var F = CIE.form, box = el("div", { cls:"bal-sub" });
+  CIE.pcts = [];
+  box.appendChild(el("div", { cls:"cie-nav" },
+    el("button", { cls:"bal-x", type:"button", title:"Mes anterior", "aria-label":"Mes anterior", text:"‹", onClick:function(){ cieIrMes(cieMesAnterior(CIE.mes)); } }),
+    el("span", { cls:"cie-mes", text:"Cierre de " + cieMesTxt(CIE.mes) }),
+    el("button", { cls:"bal-x", type:"button", title:"Mes siguiente", "aria-label":"Mes siguiente", text:"›", onClick:function(){ cieIrMes(cieMesSiguiente(CIE.mes)); } })));
+  box.appendChild(el("p", { cls:"bal-edit", text: F.id ? "Cierre guardado: cambiá lo que haga falta y tocá Guardar."
+    : (F.base ? "Mes nuevo: arranca con las categorías de " + cieMesTxt(F.base) + ". Agregá o borrá las que haga falta." : "Primer cierre: cargá las ventas y los gastos del mes.") }));
+  box.appendChild(cieTilesEl());
+
+  function inMonto(obj, key){
+    var i = el("input", { cls:"bal-in m", type:"text", inputmode:"decimal", value: montoDe(obj[key]) ? montoTexto(montoDe(obj[key])) : "", placeholder:"0" });
+    function leer(){ obj[key] = Math.round(montoDe(i.value) * 100) / 100; }
+    i.addEventListener("input", function(){ leer(); cieRefrescar(); });
+    i.addEventListener("change", function(){ leer(); i.value = obj[key] ? montoTexto(obj[key]) : ""; cieRefrescar(); });
+    return i;
+  }
+  function inPct(key){
+    var i = el("input", { cls:"bal-in m", type:"text", inputmode:"decimal", value:fmt(F[key]) });
+    i.addEventListener("input", function(){ F[key] = pctDe(i.value); cieRefrescar(); });
+    i.addEventListener("change", function(){ i.value = fmt(F[key]); });
+    return el("div", { cls:"pct" }, i, el("span", { text:"%" }));
+  }
+  function campo(label, nota, input){ return el("label", { cls:"proy-f" }, el("span", { cls:"pl", text:label }), input, nota ? el("span", { cls:"pn", text:nota }) : null); }
+  var dias = el("input", { cls:"bal-in m", type:"text", inputmode:"numeric", value:F.dias || "", placeholder:String(cieDiasMes(F.mes)) });
+  dias.addEventListener("input", function(){ var n = parseInt(dias.value, 10); F.dias = n > 0 && n <= 31 ? n : null; cieRefrescar(); });
+  box.appendChild(el("div", { cls:"proy-grid" },
+    campo("Ventas totales del mes", "De Fudo, con PedidosYa incluido", inMonto(F, "ventas")),
+    campo("Días abiertos", "Para el promedio diario (vacío = días del mes)", dias),
+    campo("Meta de excedente", "Sobre las ventas", inPct("meta_excedente_pct"))));
+
+  box.appendChild(el("h3", { cls:"bal-st", text:"Gastos por categoría" }));
+  box.appendChild(el("div", { cls:"cie-head" }, el("span", { text:"Categoría" }), el("span", { text:"Importe" }), el("span", { text:"% ventas" }), el("span", {}), el("span", {})));
+  var c = cieCalc(F);
+  F.gastos.forEach(function(g){
+    var nom = el("input", { cls:"bal-in", type:"text", value:g.concepto, "aria-label":"Categoría" });
+    nom.addEventListener("input", function(){ g.concepto = nom.value; actualizarPendientes(); });
+    nom.addEventListener("change", function(){ g.concepto = espaciosB(nom.value); nom.value = g.concepto; actualizarPendientes(); });
+    var m = inMonto(g, "monto"); m.setAttribute("aria-label", "Importe " + g.concepto);
+    var p = el("span", { cls:"cie-pc", text: c.ventas ? ciePct(c.pc(montoDe(g.monto))) : "—" });
+    CIE.pcts.push([g, p]);
+    var ck = el("input", { type:"checkbox", "aria-label":"Es inversión" }); ck.checked = !!g.inversion;
+    ck.addEventListener("change", function(){ g.inversion = ck.checked; cieRefrescar(); });
+    box.appendChild(el("div", { cls:"cie-row" }, nom, m, p, el("label", { cls:"cob", title:"Marcá las inversiones para ver el excedente sin contarlas" }, ck, "Inv."),
+      el("button", { cls:"bal-x", type:"button", title:"Borrar", text:"×", onClick:function(){
+        if(montoDe(g.monto) && !confirm("¿Borrar \"" + g.concepto + "\" de este mes? (se borra al tocar Guardar)")) return;
+        F.gastos.splice(F.gastos.indexOf(g), 1); render(); } })));
+  });
+  box.appendChild(el("div", { cls:"bal-act" }, el("button", { cls:"btn ghost", type:"button", text:"+ Categoría", onClick:function(){
+    F.gastos.push({ concepto:"Nueva categoría", monto:0, inversion:false }); render();
+    var ins = document.querySelectorAll(".cie-row input.bal-in:not(.m)"), u = ins[ins.length - 1]; if(u){ u.focus(); u.select(); }
+  } })));
+  box.appendChild(cieCalcEl());
+
+  box.appendChild(el("h3", { cls:"bal-st", text:"PedidosYa" }));
+  box.appendChild(el("div", { cls:"proy-grid" },
+    campo("Ventas PedidosYa", "Ya van incluidas en las ventas totales", inMonto(F, "pdy_ventas")),
+    campo("Comisión", "Se suma sola a los gastos", inPct("pdy_comision_pct")),
+    campo("Costo de mercadería", "Sobre las ventas PedidosYa", inPct("pdy_mercaderia_pct"))));
+  box.appendChild(ciePdyEl());
+  box.appendChild(el("div", { cls:"bal-act" }, el("button", { cls:"btn ghost", type:"button", text:"Copiar para Sheets", onClick:cieCopiar })));
+
+  box.appendChild(el("h3", { cls:"bal-st", text:"Cierres guardados" }));
+  box.appendChild(cieHist());
+  return box;
+}
+function cieCopiar(){
+  var F = CIE.form, c = cieCalc(F);
+  function n(v){ return montoTexto(v); }
+  var L = [["Cierre de mes - " + cieMesTxt(F.mes)], ["Categoría", "Importe", "% dedicado"]];
+  F.gastos.forEach(function(g){ L.push([g.concepto, n(montoDe(g.monto)), ciePct(c.pc(montoDe(g.monto)))]); });
+  L.push(["Comisión PedidosYa", n(c.com), ciePct(c.pc(c.com))]);
+  L.push(["Total gastos", n(c.gas), ciePct(c.pc(c.gas))], ["Excedente", n(c.ex), ciePct(c.pc(c.ex))], [],
+    ["Ventas totales del mes", n(c.ventas)], ["Promedio diario", n(c.ventas / c.dias)],
+    ["Ventas PedidosYa", n(c.pv)], ["Beneficio de ventas PedidosYa", n(c.pv - c.com - c.merc)]);
+  var txt = L.map(function(r){ return r.join("\t"); }).join("\n");
+  try{ navigator.clipboard.writeText(txt).then(function(){ toast("Copiado: pegalo en Sheets"); }, function(){ toast("No se pudo copiar"); }); }catch(e){ toast("No se pudo copiar"); }
+}
+function cieHist(){
+  var wrap = el("div", { cls:"list bal-hist" });
+  var L = CIE.lista || [];
+  if(!L.length){ wrap.appendChild(el("div", { cls:"empty", text:"Sin cierres guardados todavía." })); return wrap; }
+  L.forEach(function(r){
+    var c = cieCalc({ mes:r.mes, ventas:r.ventas, dias:r.dias, gastos:r.gastos || [], pdy_ventas:r.pdy_ventas, pdy_comision_pct:r.pdy_comision_pct, pdy_mercaderia_pct:r.pdy_mercaderia_pct, meta_excedente_pct:r.meta_excedente_pct });
+    var p = c.pc(c.ex);
+    var row = el("button", { cls:"regrow" + (r.mes === CIE.mes ? " cie-on" : ""), type:"button" },
+      el("div", { cls:"rd" }, el("div", { cls:"rf", text:cieMesTxt(r.mes) }),
+        el("div", { cls:"rt", text:"Ventas " + plata(c.ventas) + " · gastos " + plata(c.gas) })),
+      el("div", { cls:"chips" }, el("div", { text:plata(c.ex) }), el("div", { cls: c.ex >= 0 ? "up" : "down", text:ciePct(p) })),
+      el("span", { cls:"chev", text:"›" }));
+    row.addEventListener("click", function(){ if(r.mes !== CIE.mes){ cieIrMes(r.mes); window.scrollTo({ top:0, behavior:"smooth" }); } });
+    wrap.appendChild(row);
+  });
+  return wrap;
+}
+async function guardarCierre(){
+  var F = CIE.form, cuerpo = Object.assign(cieLimpio(F), { updated_at:new Date().toISOString() });
+  var fila = cieFila(F.mes), id = F.id || (fila && fila.id);
+  if(id) await fluReq("PATCH", "cierres_mes", "id=eq." + id, cuerpo);
+  else await fluReq("POST", "cierres_mes", "", cuerpo);
+  CIE.lista = await fluReq("GET", "cierres_mes", "select=*&order=mes.desc");
+  cieAbrir(F.mes);
+  return cieMesTxt(F.mes);
+}
 
 /* ============ Arqueo de caja ============
    Tabla arqueos (migración 017): un arqueo por cierre (fecha + turno).
