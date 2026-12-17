@@ -1704,7 +1704,15 @@ function arqEnter(e){
     if(!arqIr(sig)) t.blur();
   } else if(e.key === "ArrowDown" || e.key === "ArrowUp"){
     e.preventDefault();
-    arqIr(misma[pos + (e.key === "ArrowDown" ? 1 : -1)]);
+    var baja = e.key === "ArrowDown";
+    var dest = misma[pos + (baja ? 1 : -1)];
+    if(!dest){
+      // pasar de una sección a la otra: billetes ↔ tarjetas ↔ propina en efectivo
+      var q = function(c, ultimo){ var l = blk.querySelectorAll('input[data-col="' + c + '"]'); return l.length ? l[ultimo ? l.length - 1 : 0] : null; };
+      if(baja) dest = col === "cnt" ? q("tcob") : (col === "pef" ? null : q("pef"));
+      else dest = col === "cnt" ? null : (col === "pef" ? q("tcob", true) : q("cnt", true));
+    }
+    arqIr(dest);
   } else if(e.key === "ArrowLeft" || e.key === "ArrowRight"){
     var todo = t.selectionStart === 0 && t.selectionEnd === t.value.length;
     var borde = e.key === "ArrowRight" ? t.selectionStart === t.value.length : t.selectionEnd === 0;
