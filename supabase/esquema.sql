@@ -187,7 +187,8 @@ create table public.guias_estado (
 
 -- 013: Balance semanal (pestaña Balance del panel). Una fila por fecha.
 -- activos = [{ "nombre", "monto", "cobrar" }] (cobrar = true: a cobrar, no cuenta para el líquido)
--- pasivos = [{ "nombre", "monto" }]. Los totales los calcula el panel.
+-- pasivos = [{ "nombre", "monto", "tipo" }] (tipo: "deuda" = facturas/deudas, "unica" = gastos de única vez; sin tipo = deuda).
+-- Los totales los calcula la app.
 create table public.balances (
   id bigint generated always as identity not null,
   fecha date not null,
@@ -222,12 +223,14 @@ create table public.balance_proyeccion (
   costo_pct numeric not null default 30,
   colchon numeric,
   updated_at timestamp with time zone not null default now(),
+  comision_pct numeric not null default 0, -- 018: % que descuenta la tarjeta de las ventas proyectadas
   constraint balance_proyeccion_pkey primary key (id),
   constraint balance_proyeccion_una_fila check (id = 1)
 );
 
 
--- 016: Otros a pagar (Administración → Balance). Pagos únicos; no se reinician por mes.
+-- 016: Otros a pagar — YA NO SE USA (desde el 17-dic-2026 los gastos de única vez van en balances.pasivos con tipo "unica"); se puede borrar.
+-- Antes: Otros a pagar (Administración → Balance). Pagos únicos; no se reinician por mes.
 -- Pagado = deja de restar en "Plata libre hoy"; se pueden borrar.
 create table public.balance_otros (
   id bigint generated always as identity not null,
