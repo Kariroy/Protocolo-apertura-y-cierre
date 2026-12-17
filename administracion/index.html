@@ -311,13 +311,15 @@
   .bal-det td.num{text-align:right;font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums}
   .bal-det tr.t td{font-weight:700;border-bottom:none}
   @media (max-width:480px){ .bal-row{grid-template-columns:1fr 26mm auto 7mm} .bal-row.pas{grid-template-columns:1fr 26mm 7mm} .bal-res{grid-template-columns:1fr} }
-  /* Cierre de mes */
+  /* Cierre de mes: pensado para computadora (en pantallas chicas, solo un aviso) */
+  body.cie-ancho .wrap{max-width:1100px}
+  .cie-solopc{display:none}
+  @media (max-width:900px){ .cie-solopc{display:block} .cie-pc{display:none} }
   .cie-nav{display:flex;align-items:center;gap:2mm;margin-bottom:3mm}
   .cie-nav .bal-x{width:9mm;height:9mm;font-size:12pt}
   .cie-mes{flex:1;text-align:center;font:700 15pt/1.1 Archivo,sans-serif}
   .cie-top{display:grid;grid-template-columns:minmax(0,1fr) 30mm;gap:3mm;margin-bottom:4mm;max-width:360px}
   .cie-main{margin-bottom:5mm;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4mm;align-items:start}
-  @media (max-width:700px){ .cie-main{grid-template-columns:1fr} }
   .cie-tw{overflow-x:auto}
   .cie-tbl{width:100%;border-collapse:collapse;font-size:10pt}
   .cie-tbl th{font:700 7pt/1.2 'IBM Plex Mono',monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:left;padding:0 1.4mm 1.6mm;border-bottom:1px solid var(--ink)}
@@ -337,7 +339,6 @@
   .cie-sol-s{font:500 12px Archivo,sans-serif;fill:#3a352d}
   .cie-nota{margin:1mm 0 0;font-size:8.5pt;color:var(--muted);text-align:center}
   .regrow.cie-on{background:var(--chip)}
-  @media (max-width:480px){ .cie-mes{font-size:12pt} .cie-tbl .bal-in{width:24mm} .cie-tbl{font-size:9.5pt} }
   /* Arqueo de caja */
   .arq-tbl{width:100%;border-collapse:collapse;font-size:10.5pt}
   .arq-tbl th{font:700 7pt/1.2 'IBM Plex Mono',monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);
@@ -517,6 +518,7 @@ function renderMenu(pane){
 function render(){
   var pane = $("pane"); pane.innerHTML = "";
   $("sec-back").hidden = TAB === "menu";
+  document.body.classList.toggle("cie-ancho", TAB === "cierre");
   $("sec-title").textContent = TAB === "menu" ? "" : SECCIONES[TAB];
   if(TAB === "menu"){ renderMenu(pane); return; }
   if(TAB === "arqueo"){ renderArqueo(pane); return; }
@@ -1442,7 +1444,8 @@ function renderCierre(pane){
     "Hay que correr una vez supabase/020_cierres_mes.sql en Supabase → SQL Editor y después tocar Actualizar.")); return; }
   if(CIE.err){ pane.appendChild(el("div", { cls:"aviso" }, el("b", { text:"No se pudieron cargar los cierres. " }), "Revisá la conexión y tocá Actualizar. (" + CIE.err + ")")); return; }
   if(!CIE.form){ pane.appendChild(el("div", { cls:"empty", text:"Cargando…" })); return; }
-  var block = el("div", { cls:"bal-block" });
+  pane.appendChild(el("div", { cls:"aviso cie-solopc" }, el("b", { text:"Solo disponible en computadora. " }), "El cierre de mes se carga y se mira desde la compu."));
+  var block = el("div", { cls:"bal-block cie-pc" });
   block.appendChild(cierreEl());
   block.appendChild(el("div", { cls:"bal-save" }, el("span", { id:"cie-pend", cls:"bal-msg" }),
     el("button", { cls:"btn", id:"cie-guardar", type:"button", text: CIE.guardando ? "Guardando…" : "Guardar", onClick:cieGuardarUI })));
