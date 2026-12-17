@@ -312,31 +312,32 @@
   .bal-det tr.t td{font-weight:700;border-bottom:none}
   @media (max-width:480px){ .bal-row{grid-template-columns:1fr 26mm auto 7mm} .bal-row.pas{grid-template-columns:1fr 26mm 7mm} .bal-res{grid-template-columns:1fr} }
   /* Cierre de mes: pensado para computadora (en pantallas chicas, solo un aviso) */
-  body.cie-ancho .wrap{max-width:1100px}
+  body.cie-ancho .wrap{max-width:1500px}
   .cie-solopc{display:none}
   @media (max-width:900px){ .cie-solopc{display:block} .cie-pc{display:none} }
   .cie-nav{display:flex;align-items:center;gap:2mm;margin-bottom:3mm}
   .cie-nav .bal-x{width:9mm;height:9mm;font-size:12pt}
   .cie-mes{flex:1;text-align:center;font:700 15pt/1.1 Archivo,sans-serif}
   .cie-top{display:grid;grid-template-columns:minmax(0,1fr) 30mm;gap:3mm;margin-bottom:4mm;max-width:360px}
-  .cie-main{margin-bottom:5mm;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4mm;align-items:start}
+  .cie-main{margin-bottom:5mm;display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:4mm;align-items:start}
   .cie-tw{overflow-x:auto}
-  .cie-tbl{width:100%;border-collapse:collapse;font-size:10pt}
+  .cie-tbl{width:100%;border-collapse:collapse;font-size:8.5pt}
   .cie-tbl th{font:700 7pt/1.2 'IBM Plex Mono',monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:left;padding:0 1.4mm 1.6mm;border-bottom:1px solid var(--ink)}
   .cie-tbl .num{text-align:right;white-space:nowrap;font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums}
-  .cie-tbl td{padding:.6mm 1.4mm;border-bottom:1px solid var(--line)}
-  .cie-tbl tr.cie-cat td{font-weight:700;background:color-mix(in srgb,var(--cc) 14%,#fff);padding-top:1.6mm;padding-bottom:1.6mm}
+  .cie-tbl td{padding:.3mm 1.4mm;border-bottom:1px solid var(--line)}
+  .cie-tbl tr.cie-cat td{font-weight:700;background:color-mix(in srgb,var(--cc) 14%,#fff);padding-top:1mm;padding-bottom:1mm}
   .cie-tbl tr.cie-cat i{display:inline-block;width:2.6mm;height:2.6mm;border-radius:.5mm;margin-right:1.6mm;vertical-align:-.2mm}
   .cie-tbl tr.cie-sub td:first-child{padding-left:5.6mm;color:#3a352d}
-  .cie-tbl tr.cie-sub td:last-child{color:var(--muted);font-size:9pt}
-  .cie-tbl .bal-in{width:28mm;padding:1.2mm 2mm;font-size:10pt}
+  .cie-tbl tr.cie-sub td:last-child{color:var(--muted);font-size:8pt}
+  .cie-tbl .bal-in{width:24mm;padding:.7mm 1.6mm;font-size:8.5pt}
   .cie-tbl tr.cie-tot td{font-weight:600;border-top:1px solid var(--line)}
   .cie-tbl tr.cie-tot.fuerte td{font-weight:700;background:var(--chip);border-bottom:1px solid var(--ink)}
   .cie-tbl tr.cie-neg td{color:var(--warn)}
   .cie-sol{position:sticky;top:3mm}
-  .cie-svg{width:100%;height:auto;display:block}
-  .cie-sol-c{font:700 12px Archivo,sans-serif;fill:#fff}
-  .cie-sol-s{font:500 12px Archivo,sans-serif;fill:#3a352d}
+  .cie-svg{width:100%;max-width:860px;height:auto;display:block;margin:0 auto}
+  .cie-sol-c{font:700 11px Archivo,sans-serif;fill:#fff}
+  .cie-sol-s{font:500 11px Archivo,sans-serif;fill:#1c1a17}
+  .cie-sol-p{font:500 10.5px Archivo,sans-serif;fill:#9aa0a6}
   .cie-nota{margin:1mm 0 0;font-size:8.5pt;color:var(--muted);text-align:center}
   .regrow.cie-on{background:var(--chip)}
   /* Arqueo de caja */
@@ -1324,7 +1325,7 @@ function cieSolEl(){
   var F = CIE.form, c = cieCalc(F), NS = "http://www.w3.org/2000/svg";
   var wrap = el("div", { id:"cie-sol", cls:"cie-sol" });
   if(!(c.gas > 0)){ wrap.appendChild(el("div", { cls:"empty", text:"Cargá los gastos para ver el gráfico." })); return wrap; }
-  var W = 560, H = 400, cx = W / 2, cy = H / 2, R0 = 92, R1 = 96, R2 = 150, T = Math.PI * 2;
+  var W = 660, H = 440, cx = W / 2, cy = H / 2, R0 = 92, R1 = 96, R2 = 150, T = Math.PI * 2;
   var svg = document.createElementNS(NS, "svg"); svg.setAttribute("viewBox", "0 0 " + W + " " + H); svg.setAttribute("class", "cie-svg"); svg.setAttribute("role", "img");
   function s(tag, at, txt){ var n = document.createElementNS(NS, tag); for(var k in at) n.setAttribute(k, at[k]); if(txt != null) n.textContent = txt; svg.appendChild(n); return n; }
   function pt(r, a){ return [cx + r * Math.sin(a), cy - r * Math.cos(a)]; }
@@ -1335,7 +1336,7 @@ function cieSolEl(){
     var p = s("path", { d:d.replace(/,/g, " "), fill:color, stroke:"#fff", "stroke-width":"1.5" });
     var t = document.createElementNS(NS, "title"); t.textContent = tit; p.appendChild(t);
   }
-  var a = 0, etiquetas = [];
+  var a = 0, etiquetas = [], llamadas = [];
   CIE_CATS.forEach(function(cat){
     if(cat.n === CIE_INV) return;
     var tot = c.porCat[cat.n] || 0; if(tot <= 0) return;
@@ -1347,12 +1348,25 @@ function cieSolEl(){
     subs.forEach(function(x, i){
       var b1 = b + x[1] / c.gas * T, t = subs.length < 2 ? 0 : -0.3 + 0.75 * i / (subs.length - 1);
       arco(R1, R2, b, b1, cieTono(cat.c, t), cat.n + " › " + x[0] + ": " + plata(x[1]) + " (" + ciePct(x[1] / c.gas * 100) + " del gasto)");
-      if(b1 - b > 0.14){ var am = (b + b1) / 2, q = pt(R2 + 8, am); etiquetas.push(["cie-sol-s", q[0], q[1] + (Math.cos(am) < -0.5 ? 8 : Math.cos(am) > 0.5 ? -2 : 3), x[0], Math.sin(am) > 0.15 ? "start" : Math.sin(am) < -0.15 ? "end" : "middle"]); }
+      if(x[1] / c.gas >= 0.005){ var am = (b + b1) / 2; llamadas.push({ a:am, y:pt(R2 + 14, am)[1], der:Math.sin(am) >= 0, n:x[0], p:x[1] / c.gas * 100 }); }
       b = b1;
     });
     a = a1;
   });
   etiquetas.forEach(function(e){ s("text", { x:e[1].toFixed(1), y:e[2].toFixed(1), "class":e[0], "text-anchor":e[4] }, e[3]); });
+  // etiquetas de subcategorías al costado, como en Sheets: línea, nombre arriba y % abajo (sin pisarse)
+  [true, false].forEach(function(der){
+    var L = llamadas.filter(function(l){ return l.der === der; }).sort(function(p, q){ return der ? p.a - q.a : q.a - p.a; }), GAP = 34, TOP = 18, BOT = H - 22;
+    L.forEach(function(l, i){ l.yy = Math.max(l.y, TOP, i ? L[i - 1].yy + GAP : TOP); });
+    for(var i = L.length - 1; i >= 0; i--){ var lim = i === L.length - 1 ? BOT : L[i + 1].yy - GAP; if(L[i].yy > lim) L[i].yy = lim; }
+    L.forEach(function(l){
+      var p0 = pt(R2 - 6, l.a), p1 = pt(R2 + 14, l.a), xe = der ? W - 6 : 6, xc = der ? Math.max(p1[0], cx + R2 + 20) : Math.min(p1[0], cx - R2 - 20);
+      s("polyline", { points:[p0, [p1[0], p1[1]], [xc, l.yy], [xe, l.yy]].map(function(q){ return q[0].toFixed(1) + "," + q[1].toFixed(1); }).join(" "), fill:"none", stroke:"#9aa0a6", "stroke-width":"1" });
+      s("circle", { cx:p0[0].toFixed(1), cy:p0[1].toFixed(1), r:"2", fill:"#5f6368" });
+      s("text", { x:xe, y:(l.yy - 5).toFixed(1), "class":"cie-sol-s", "text-anchor":der ? "end" : "start" }, l.n);
+      s("text", { x:xe, y:(l.yy + 14).toFixed(1), "class":"cie-sol-p", "text-anchor":der ? "end" : "start" }, (Math.round(l.p * 10) / 10).toLocaleString("es-UY", { minimumFractionDigits:1, maximumFractionDigits:1 }) + "%");
+    });
+  });
   wrap.appendChild(svg);
   if(c.inv) wrap.appendChild(el("p", { cls:"cie-nota", text:"Inversión (" + plata(c.inv) + ") no entra en el gráfico." }));
   return wrap;
