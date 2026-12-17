@@ -1118,7 +1118,7 @@ function renderTickets(cont, copyAllBtn, g, qty, lines, emptyHtml){
     const p=document.createElement("div"); p.className="p"; p.textContent=prov;
     const c=document.createElement("div"); c.className="c"; c.textContent=arr.length+(arr.length===1?" ítem":" ítems");
     const btn=document.createElement("button"); btn.className="copybtn"; btn.setAttribute("aria-label","Copiar "+prov); btn.innerHTML="&#9783;";
-    btn.addEventListener("click",()=>copyText("Pedido:\n"+lines(arr),ok=>{
+    btn.addEventListener("click",()=>copyText(lines(arr),ok=>{   // solo los ítems, sin "Pedido:"
       if(ok){ btn.classList.add("ok"); btn.innerHTML="&#10003;"; toast("Copiado: "+prov);
         setTimeout(()=>{ btn.classList.remove("ok"); btn.innerHTML="&#9783;"; },1400); } else toast("No se pudo copiar"); }));
     head.appendChild(p); head.appendChild(c); head.appendChild(btn);
