@@ -319,6 +319,7 @@
   .cie-nav .bal-x{width:9mm;height:9mm;font-size:12pt}
   .cie-mes{flex:1;text-align:center;font:700 15pt/1.1 Archivo,sans-serif}
   .cie-top{display:grid;grid-template-columns:minmax(0,1fr) 30mm;gap:3mm;margin-bottom:4mm;max-width:360px}
+  .cie-vtot{grid-column:1/-1;font-size:10pt;color:var(--muted)} .cie-vtot b{font:700 11pt/1 'IBM Plex Mono',monospace;color:var(--ink)}
   .cie-tbl td.cie-auto{padding-right:3.2mm;font-weight:600}
   .cie-main{margin-bottom:5mm;display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:4mm;align-items:start}
   .cie-tw{overflow-x:auto}
@@ -1245,7 +1246,7 @@ function balHist(lista, tl){
    Tabla cierres_mes (migración 020): una fila por mes ('YYYY-MM').
    gastos = [{ categoria, concepto, monto }]: categoria = categoría de gastos de Fudo, concepto = subcategoría.
    Lista fija (CIE_CATS). Inversión queda fuera del resultado operativo y del gráfico.
-   Los % son sobre las ventas del mes. Apps de delivery › PedidosYa = pdy_ventas × pdy_comision_pct (35 %), no se guarda en gastos. */
+   Ventas del mes = ventas (Fudo, sin PedidosYa) + pdy_ventas; los % son sobre ese total. Apps de delivery › PedidosYa = pdy_ventas × pdy_comision_pct (35 %), no se guarda en gastos. */
 var CIE_MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
 var CIE_INV = "Inversión";
 // colores de los gráficos de Google Sheets
@@ -1327,7 +1328,7 @@ function cieCambio(){
 var CIE_PDY = "Apps de delivery|PedidosYa";
 function cieVal(F, k){ return k === CIE_PDY ? montoDe(F.pdy_ventas) * (F.pdy_comision_pct == null || F.pdy_comision_pct === "" ? 35 : montoDe(F.pdy_comision_pct)) / 100 : montoDe(F.M[k]); }
 function cieCalc(F){
-  var ventas = montoDe(F.ventas), porCat = {}, gas = 0, inv = 0;
+  var ventas = montoDe(F.ventas) + montoDe(F.pdy_ventas), porCat = {}, gas = 0, inv = 0;   // Fudo no incluye PedidosYa: se suman
   CIE_CATS.forEach(function(c){ var s = 0; c.subs.forEach(function(sb){ s += cieVal(F, c.n + "|" + sb); }); porCat[c.n] = s; });
   F.otros.forEach(function(g){ porCat[g.categoria] = (porCat[g.categoria] || 0) + g.monto; });
   Object.keys(porCat).forEach(function(k){ if(k === CIE_INV) inv += porCat[k]; else gas += porCat[k]; });
@@ -1431,7 +1432,7 @@ function cieRefrescar(){
   var tot = [["cie-t-gas", c.gas], ["cie-t-res", c.res], ["cie-t-inv", c.inv], ["cie-t-fin", c.res - c.inv]];
   tot.forEach(function(x){ var tr = $(x[0]); if(!tr) return; tr.children[1].textContent = plata(x[1]); tr.children[2].textContent = c.ventas ? ciePct(c.pc(x[1])) : "—";
     if(x[0] !== "cie-t-gas" && x[0] !== "cie-t-inv") tr.classList.toggle("cie-neg", x[1] < 0); });
-  var pr = $("cie-prom"); if(pr) pr.textContent = c.ventas ? "Promedio diario " + plata(c.ventas / c.dias) : "";
+  var pr = $("cie-prom"); if(pr) pr.innerHTML = ""; if(c.ventas) pr.append(el("span", { text:"Ventas totales del mes " }), el("b", { text:plata(c.ventas) }), el("span", { text:" · promedio diario " + plata(c.ventas / c.dias) }));
   var g = $("cie-sol"); if(g) g.replaceWith(cieSolEl());
   cieMarcar();
 }
@@ -1455,9 +1456,10 @@ function cierreEl(){
   var dias = el("input", { cls:"bal-in m", type:"text", inputmode:"numeric", value:F.dias || "", placeholder:String(cieDiasMes(F.mes)), "aria-label":"Días abiertos" });
   dias.addEventListener("input", function(){ var n = parseInt(dias.value, 10); F.dias = n > 0 && n <= 31 ? n : null; cieRefrescar(); });
   box.appendChild(el("div", { cls:"cie-top" },
-    el("label", { cls:"proy-f" }, el("span", { cls:"pl", text:"Ventas totales del mes" }), inMonto(F, "ventas", "Ventas totales del mes"), el("span", { cls:"pn", id:"cie-prom" })),
+    el("label", { cls:"proy-f" }, el("span", { cls:"pl", text:"Ventas del local (Fudo)" }), inMonto(F, "ventas", "Ventas del local (Fudo)")),
     el("label", { cls:"proy-f" }, el("span", { cls:"pl", text:"Días abiertos" }), dias),
-    el("label", { cls:"proy-f" }, el("span", { cls:"pl", text:"Ventas PedidosYa" }), inMonto(F, "pdy_ventas", "Ventas PedidosYa"))));
+    el("label", { cls:"proy-f" }, el("span", { cls:"pl", text:"Ventas PedidosYa" }), inMonto(F, "pdy_ventas", "Ventas PedidosYa")),
+    el("div", { cls:"cie-vtot", id:"cie-prom" })));
 
   var c = cieCalc(F);
   var tb = el("tbody");
