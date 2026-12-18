@@ -1502,14 +1502,14 @@ function cieHist(){
     function n(v, neg){ return el("td", { cls:"num" + (neg && v < 0 ? " neg" : ""), text:plata(v) }); }
     function p(v){ return el("td", { cls:"num pc" + (v < 0 ? " neg" : ""), text:c.ventas ? ciePct(c.pc(v)) : "—" }); }
     var tr = el("tr", { cls: r.mes === CIE.mes ? "on" : "", tabindex:"0", title:"Abrir el cierre de " + cieMesTxt(r.mes) },
-      el("td", { cls:"mes", text:cieMesTxt(r.mes) }), n(c.ventas), n(c.gas), n(c.res, true), p(c.res));
+      el("td", { cls:"mes", text:cieMesTxt(r.mes) }), el("td", { cls:"num", text:c.ventas && c.dias ? plata(c.ventas / c.dias) : "—" }), n(c.ventas), n(c.gas), n(c.res, true), p(c.res));
     function abrir(){ if(r.mes !== CIE.mes){ cieIrMes(r.mes); window.scrollTo({ top:0, behavior:"smooth" }); } }
     tr.addEventListener("click", abrir);
     tr.addEventListener("keydown", function(e){ if(e.key === "Enter") abrir(); });
     tb.appendChild(tr);
   });
   var h = el("tr");
-  ["Mes", "Ventas", "Gastos", "Resultado", "% ventas"].forEach(function(t, i){
+  ["Mes", "Prom. diario", "Ventas", "Gastos", "Resultado", "% ventas"].forEach(function(t, i){
     h.appendChild(el("th", { cls: i ? "num" : "", text:t }));
   });
   return el("div", { cls:"cie-tw" }, el("table", { cls:"cie-hist" }, el("thead", {}, h), tb));
