@@ -1,0 +1,137 @@
+// Cloudflare Pages Function → GET /api/fudo-cierre?mes=YYYY-MM
+// Trae de la API de Fudo las ventas cerradas y los gastos del mes (por categoría › subcategoría)
+// para el Cierre de mes de Administración. Las claves viven como secretos del proyecto en Cloudflare
+// (FUDO_API_KEY, FUDO_API_SECRET): nunca llegan al navegador.
+// Acceso: header "X-Admin-Pass" con la contraseña de Administración (se compara su SHA-256).
+
+const ADMIN_PASS_SHA256 = "8aeb0ca116b3bb3e2bdce9129d9d17b7035337597de5c9e693a5e3fc20cb5568";
+const API = "https://api.fu.do/v1alpha1";
+const PAGE = 500;
+
+function json(obj, status = 200) {
+  return new Response(JSON.stringify(obj), {
+    status,
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+  });
+}
+
+async function sha256(txt) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(txt));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function token(env) {
+  const r = await fetch("https://auth.fu.do/api", {
+    method: "POST",
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify({ apiKey: env.FUDO_API_KEY, apiSecret: env.FUDO_API_SECRET }),
+  });
+  if (!r.ok) throw new Error("Fudo no aceptó las claves (" + r.status + ")");
+  const j = await r.json();
+  if (!j.token) throw new Error("Fudo no devolvió token");
+  return j.token;
+}
+
+// Pide todas las páginas de una colección (Fudo: page[size] máx. 500, termina cuando viene una página incompleta)
+async function todas(tk, ruta, params) {
+  const out = { data: [], included: [] };
+  for (let n = 1; n <= 200; n++) {
+    const q = new URLSearchParams(params);
+    q.set("page[size]", String(PAGE));
+    q.set("page[number]", String(n));
+    const r = await fetch(API + ruta + "?" + q.toString(), {
+      headers: { Accept: "application/json", Authorization: "Bearer " + tk },
+    });
+    if (!r.ok) {
+      let t = "";
+      try { t = (await r.text()).slice(0, 300); } catch (e) {}
+      throw new Error("Fudo " + ruta + ": " + r.status + (t ? " " + t : ""));
+    }
+    const j = await r.json();
+    const d = Array.isArray(j.data) ? j.data : [];
+    out.data.push(...d);
+    if (Array.isArray(j.included)) out.included.push(...j.included);
+    if (d.length < PAGE) return out;
+  }
+  throw new Error("Fudo " + ruta + ": demasiadas páginas");
+}
+
+function rangoMes(mes) {
+  const [y, m] = mes.split("-").map(Number);
+  const p2 = (n) => String(n).padStart(2, "0");
+  const ultimo = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const sig = new Date(Date.UTC(y, m, 1));
+  return {
+    // Montevideo = UTC−3: el mes local va de las 03:00 UTC del día 1 a las 03:00 UTC del día 1 siguiente
+    desdeUTC: `${y}-${p2(m)}-01T03:00:00Z`,
+    hastaUTC: `${sig.getUTCFullYear()}-${p2(sig.getUTCMonth() + 1)}-01T03:00:00Z`,
+    desdeDia: `${y}-${p2(m)}-01`,
+    hastaDia: `${y}-${p2(m)}-${p2(ultimo)}`,
+  };
+}
+
+export async function onRequestGet({ request, env }) {
+  const pass = request.headers.get("X-Admin-Pass") || "";
+  if (!pass || (await sha256(pass)) !== ADMIN_PASS_SHA256) return json({ error: "No autorizado" }, 401);
+  if (!env.FUDO_API_KEY || !env.FUDO_API_SECRET) return json({ error: "Faltan las claves de Fudo en Cloudflare" }, 500);
+
+  const mes = new URL(request.url).searchParams.get("mes") || "";
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) return json({ error: "Mes inválido (YYYY-MM)" }, 400);
+  const R = rangoMes(mes);
+
+  try {
+    const tk = await token(env);
+
+    // Ventas cerradas del mes
+    const ventas = await todas(tk, "/sales", {
+      "filter[closedAt]": `and(gte.${R.desdeUTC},lt.${R.hastaUTC})`,
+      "filter[saleState]": "in.(CLOSED)",
+    });
+    let ventasTotal = 0;
+    ventas.data.forEach((s) => { ventasTotal += Number((s.attributes || {}).total) || 0; });
+
+    // Categorías de gastos (para armar categoría › subcategoría con la categoría padre)
+    const cats = await todas(tk, "/expense-categories", {});
+    const catPorId = {};
+    cats.data.forEach((c) => {
+      const padre = (((c.relationships || {}).parentCategory || {}).data || {}).id || null;
+      catPorId[c.id] = { nombre: ((c.attributes || {}).name || "").trim(), padre };
+    });
+
+    // Gastos del mes (por fecha del gasto), sin los anulados
+    const gastos = await todas(tk, "/expenses", {
+      "filter[date]": `and(gte.${R.desdeDia},lte.${R.hastaDia})`,
+    });
+    const suma = {};
+    let anulados = 0;
+    gastos.data.forEach((g) => {
+      const a = g.attributes || {};
+      if (a.canceled) { anulados++; return; }
+      const cid = (((g.relationships || {}).expenseCategory || {}).data || {}).id;
+      const c = cid ? catPorId[cid] : null;
+      let categoria = "Sin categoría", concepto = "Sin categoría";
+      if (c) {
+        const p = c.padre ? catPorId[c.padre] : null;
+        categoria = p ? p.nombre : c.nombre;
+        concepto = c.nombre;
+      }
+      const k = categoria + "|" + concepto;
+      suma[k] = (suma[k] || 0) + (Number(a.amount) || 0);
+    });
+    const porCategoria = Object.keys(suma).map((k) => {
+      const [categoria, concepto] = k.split("|");
+      return { categoria, concepto, monto: Math.round(suma[k] * 100) / 100 };
+    });
+
+    return json({
+      mes,
+      ventas: Math.round(ventasTotal * 100) / 100,
+      cantidad_ventas: ventas.data.length,
+      gastos: porCategoria,
+      cantidad_gastos: gastos.data.length - anulados,
+      gastos_anulados: anulados,
+    });
+  } catch (e) {
+    return json({ error: e.message || String(e) }, 502);
+  }
+}

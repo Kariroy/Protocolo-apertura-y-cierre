@@ -318,6 +318,7 @@
   .cie-nav{display:flex;align-items:center;gap:2mm;margin-bottom:3mm}
   .cie-nav .bal-x{width:9mm;height:9mm;font-size:12pt}
   .cie-mes{flex:1;text-align:center;font:700 15pt/1.1 Archivo,sans-serif}
+  .cie-fudo{display:flex;align-items:center;gap:3mm;flex-wrap:wrap;margin:0 0 4mm}
   .cie-top{display:grid;grid-template-columns:minmax(0,1fr) 30mm;gap:3mm;margin-bottom:4mm;max-width:360px}
   .cie-vtot{grid-column:1/-1;font-size:10pt;color:var(--muted)} .cie-vtot b{font:700 11pt/1 'IBM Plex Mono',monospace;color:var(--ink)}
   .cie-tbl td.cie-auto{padding-right:3.2mm;font-weight:600}
@@ -473,11 +474,13 @@ async function sha256(txt){
   var buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(txt));
   return Array.from(new Uint8Array(buf)).map(function(b){ return b.toString(16).padStart(2, "0"); }).join("");
 }
+var ADMIN_PASS_TXT = "";
 function unlocked(){ try{ return sessionStorage.getItem("admin:ok") === "1"; }catch(e){ return false; } }
 async function tryPin(){
   var ok = false;
   try{ ok = (await sha256($("pin").value)) === ADMIN_PASS_SHA256; }catch(e){}
   if(ok){
+    ADMIN_PASS_TXT = $("pin").value;   // solo en memoria: la usa "Traer de Fudo" (Cierre de mes)
     try{ sessionStorage.setItem("admin:ok", "1"); }catch(e){}
     $("pin-err").textContent = ""; openPanel();
   } else {
@@ -1245,7 +1248,7 @@ function balHist(lista, tl){
 /* ============ Cierre de mes ============
    Tabla cierres_mes (migración 020): una fila por mes ('YYYY-MM').
    gastos = [{ categoria, concepto, monto }]: categoria = categoría de gastos de Fudo, concepto = subcategoría.
-   Lista fija (CIE_CATS). Inversión queda fuera del resultado operativo y del gráfico.
+   Lista base (CIE_CATS) que se amplía sola con las categorías de Fudo (cieSumarCat); Apps de delivery › PedidosYa va última. Inversión queda fuera del resultado operativo y del gráfico.
    Ventas del mes = ventas (Fudo, sin PedidosYa) + pdy_ventas; los % son sobre ese total. Apps de delivery › PedidosYa = pdy_ventas × pdy_comision_pct (35 %), no se guarda en gastos. */
 var CIE_MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
 var CIE_INV = "Inversión";
@@ -1259,9 +1262,22 @@ var CIE_CATS = [
   { n:"Operación", c:"#46bdc6", subs:["Limpieza","Mantenimiento","Utensilios menores"] },
   { n:"Comisiones", c:"#ab47bc", subs:["Medios de pago"] },
   { n:"Administración", c:"#f07b72", subs:["Impuestos y tasas","Trámites y honorarios"] },
-  { n:"Apps de delivery", c:"#d81b60", subs:["PedidosYa"], auto:true },
-  { n:CIE_INV, c:"#9aa0a6", subs:["Equipamiento","Obra y habilitación"] }
+  { n:CIE_INV, c:"#9aa0a6", subs:["Equipamiento","Obra y habilitación"] },
+  { n:"Apps de delivery", c:"#d81b60", subs:["PedidosYa"], auto:true }
 ];
+// PedidosYa va aparte (abajo de todo, se calcula solo): si en Fudo hay una categoría con ese nombre, no se suma a los gastos
+function ciePDY(txt){ return /pedidos\s*ya/i.test(String(txt || "")); }
+// Las categorías siguen a Fudo: si aparece una categoría o subcategoría que no está en la lista, se agrega
+// (antes de Inversión y Apps de delivery, que quedan al final)
+var CIE_COLORES_EXTRA = ["#7e57c2","#26a69a","#8d6e63","#5c6bc0","#c0ca33","#ef6c00","#78909c","#ec407a"];
+function cieSumarCat(cat, sub){
+  var d = cieDef(cat);
+  if(d){ if(d.subs.indexOf(sub) < 0) d.subs.push(sub); return; }
+  var extra = CIE_CATS.filter(function(c){ return c.extra; }).length;
+  var nueva = { n:cat, c:CIE_COLORES_EXTRA[extra % CIE_COLORES_EXTRA.length], subs:[sub], extra:true };
+  var i = CIE_CATS.findIndex(function(c){ return c.n === CIE_INV || c.auto; });
+  CIE_CATS.splice(i < 0 ? CIE_CATS.length : i, 0, nueva);
+}
 // cierres guardados antes de las categorías de Fudo: nombre viejo → [categoría, subcategoría]
 var CIE_MAPA = { "materia prima e insumos":["Mercadería","Insumos"], "descartables":["Mercadería","Descartables"], "software y herramientas":["Software","Software"],
   "publicidad":["Marketing","Pauta"], "alquiler y servicios":["Local","Alquiler"], "impuestos":["Administración","Impuestos y tasas"],
@@ -1298,8 +1314,9 @@ function cieMontos(gastos){
   var M = {}, otros = [];
   (gastos || []).map(cieNorm).forEach(function(g){
     var d = cieDef(g.categoria);
-    if(d && d.subs.indexOf(g.concepto) >= 0){ var k = g.categoria + "|" + g.concepto; M[k] = (M[k] || 0) + g.monto; }
-    else otros.push(g);
+    if(d && d.auto){ otros.push(g); return; }
+    if(!d || d.subs.indexOf(g.concepto) < 0) cieSumarCat(g.categoria, g.concepto);
+    var k = g.categoria + "|" + g.concepto; M[k] = (M[k] || 0) + g.monto;
   });
   return { M:M, otros:otros };
 }
@@ -1460,6 +1477,10 @@ function cierreEl(){
     el("label", { cls:"proy-f" }, el("span", { cls:"pl", text:"Días abiertos" }), dias),
     el("label", { cls:"proy-f" }, el("span", { cls:"pl", text:"Ventas PedidosYa" }), inMonto(F, "pdy_ventas", "Ventas PedidosYa")),
     el("div", { cls:"cie-vtot", id:"cie-prom" })));
+  box.appendChild(el("div", { cls:"cie-fudo" },
+    el("button", { cls:"btn", id:"cie-fudo", type:"button", text: CIE.trayendo ? "Trayendo de Fudo…" : "Traer de Fudo",
+      title:"Carga las ventas y los gastos del mes desde Fudo (PedidosYa sigue a mano)", onClick:cieTraerFudo }),
+    el("span", { cls:"bal-msg", text:"Ventas y gastos del mes desde Fudo. PedidosYa va a mano." })));
 
   var c = cieCalc(F);
   var tb = el("tbody");
@@ -1542,6 +1563,35 @@ async function cieGuardarUI(){
   catch(e){ CIE.msg = "No se pudo guardar (" + e.message + ")"; CIE.msgErr = true; }
   CIE.guardando = false; render();
   setTimeout(function(){ if(!CIE.msgErr && /^✓/.test(CIE.msg)){ CIE.msg = ""; cieMarcar(); } }, 6000);
+}
+// Trae ventas y gastos del mes desde Fudo (Pages Function /api/fudo-cierre; las claves de Fudo quedan en Cloudflare)
+async function cieTraerFudo(){
+  var F = CIE.form; if(!F || CIE.trayendo) return;
+  var hay = montoDe(F.ventas) > 0 || Object.keys(F.M).some(function(k){ return k !== CIE_PDY && montoDe(F.M[k]) > 0; });
+  if(hay && !confirm("Esto reemplaza las ventas y los gastos de " + cieMesTxt(F.mes) + " con lo que hay en Fudo (PedidosYa no se toca). ¿Seguir?")) return;
+  if(!ADMIN_PASS_TXT){ ADMIN_PASS_TXT = prompt("Contraseña de Administración") || ""; if(!ADMIN_PASS_TXT) return; }
+  CIE.trayendo = true; render();
+  try{
+    var res = await fetch("../api/fudo-cierre?mes=" + encodeURIComponent(F.mes), { headers:{ "X-Admin-Pass":ADMIN_PASS_TXT } });
+    var j = {}; try{ j = await res.json(); }catch(e){}
+    if(res.status === 401) ADMIN_PASS_TXT = "";
+    if(!res.ok) throw new Error(j.error || ("error " + res.status));
+    F.ventas = j.ventas || 0;
+    Object.keys(F.M).forEach(function(k){ if(k !== CIE_PDY) F.M[k] = 0; });
+    var nuevas = [], salteadas = 0;
+    (j.gastos || []).forEach(function(g){
+      if(ciePDY(g.categoria) || ciePDY(g.concepto)){ salteadas++; return; }
+      var d = cieDef(g.categoria);
+      if(!d || d.subs.indexOf(g.concepto) < 0){ cieSumarCat(g.categoria, g.concepto); nuevas.push(g.categoria + " › " + g.concepto); }
+      var k = g.categoria + "|" + g.concepto; F.M[k] = montoDe(F.M[k]) + g.monto;
+    });
+    F.otros = [];
+    CIE.msg = "Traído de Fudo ✓ " + j.cantidad_ventas + " ventas y " + j.cantidad_gastos + " gastos" +
+      (nuevas.length ? ". Categorías nuevas de Fudo: " + nuevas.join(", ") : "") +
+      (salteadas ? ". Se saltearon gastos con categoría PedidosYa (va aparte)" : "") + ". Revisá y tocá Guardar.";
+    CIE.msgErr = false;
+  }catch(e){ CIE.msg = "No se pudo traer de Fudo (" + e.message + ")"; CIE.msgErr = true; }
+  CIE.trayendo = false; render();
 }
 async function guardarCierre(){
   var F = CIE.form, cuerpo = Object.assign(cieLimpio(F), { updated_at:new Date().toISOString() });
