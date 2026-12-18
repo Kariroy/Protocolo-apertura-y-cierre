@@ -95,7 +95,9 @@ export async function onRequestGet({ request, env }) {
     const catPorId = {};
     cats.data.forEach((c) => {
       const padre = (((c.relationships || {}).parentCategory || {}).data || {}).id || null;
-      catPorId[c.id] = { nombre: ((c.attributes || {}).name || "").trim(), padre };
+      // en Fudo las categorías van numeradas ("1) Mercadería", "1.2) Insumos"): se saca el número
+      const nombre = ((c.attributes || {}).name || "").trim().replace(/^\d+(?:[.\-]\d+)*\s*[).\-]\s*/, "");
+      catPorId[c.id] = { nombre, padre };
     });
 
     // Gastos del mes (por fecha del gasto), sin los anulados
@@ -123,7 +125,10 @@ export async function onRequestGet({ request, env }) {
       return { categoria, concepto, monto: Math.round(suma[k] * 100) / 100 };
     });
 
+    // ?debug=1 → muestra la forma de un gasto y una categoría tal como llegan de Fudo (sin claves)
+    const debug = new URL(request.url).searchParams.get("debug") === "1";
     return json({
+      ...(debug ? { debug: { gasto: gastos.data[0] || null, categoria: cats.data[0] || null, cantidad_categorias: cats.data.length } } : {}),
       mes,
       ventas: Math.round(ventasTotal * 100) / 100,
       cantidad_ventas: ventas.data.length,
