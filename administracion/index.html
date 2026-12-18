@@ -319,6 +319,7 @@
   .cie-nav .bal-x{width:9mm;height:9mm;font-size:12pt}
   .cie-mes{flex:1;text-align:center;font:700 15pt/1.1 Archivo,sans-serif}
   .cie-top{display:grid;grid-template-columns:minmax(0,1fr) 30mm;gap:3mm;margin-bottom:4mm;max-width:360px}
+  .cie-tbl td.cie-auto{padding-right:3.2mm;font-weight:600}
   .cie-main{margin-bottom:5mm;display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:4mm;align-items:start}
   .cie-tw{overflow-x:auto}
   .cie-tbl{width:100%;border-collapse:collapse;font-size:8.5pt}
@@ -1244,7 +1245,7 @@ function balHist(lista, tl){
    Tabla cierres_mes (migración 020): una fila por mes ('YYYY-MM').
    gastos = [{ categoria, concepto, monto }]: categoria = categoría de gastos de Fudo, concepto = subcategoría.
    Lista fija (CIE_CATS). Inversión queda fuera del resultado operativo y del gráfico.
-   Los % son sobre las ventas del mes. pdy_* quedan guardados pero hoy no se muestran (PedidosYa va después). */
+   Los % son sobre las ventas del mes. Apps de delivery › PedidosYa = pdy_ventas × pdy_comision_pct (35 %), no se guarda en gastos. */
 var CIE_MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
 var CIE_INV = "Inversión";
 // colores de los gráficos de Google Sheets
@@ -1257,6 +1258,7 @@ var CIE_CATS = [
   { n:"Operación", c:"#46bdc6", subs:["Limpieza","Mantenimiento","Utensilios menores"] },
   { n:"Comisiones", c:"#ab47bc", subs:["Apps de delivery","Medios de pago"] },
   { n:"Administración", c:"#f07b72", subs:["Impuestos y tasas","Trámites y honorarios"] },
+  { n:"Apps de delivery", c:"#d81b60", subs:["PedidosYa"], auto:true },
   { n:CIE_INV, c:"#9aa0a6", subs:["Equipamiento","Obra y habilitación"] }
 ];
 // cierres guardados antes de las categorías de Fudo: nombre viejo → [categoría, subcategoría]
@@ -1311,7 +1313,7 @@ function cieAbrir(m){
 function cieLimpio(F){
   function r2(v){ return Math.round(montoDe(v) * 100) / 100; }
   var gastos = [];
-  CIE_CATS.forEach(function(c){ c.subs.forEach(function(s){ var v = r2(F.M[c.n + "|" + s]); if(v) gastos.push({ categoria:c.n, concepto:s, monto:v }); }); });
+  CIE_CATS.forEach(function(c){ if(c.auto) return; c.subs.forEach(function(s){ var v = r2(F.M[c.n + "|" + s]); if(v) gastos.push({ categoria:c.n, concepto:s, monto:v }); }); });
   F.otros.forEach(function(g){ gastos.push({ categoria:g.categoria, concepto:g.concepto, monto:r2(g.monto) }); });
   return { mes:F.mes, ventas:r2(F.ventas), dias:F.dias || null, gastos:gastos,
     pdy_ventas:r2(F.pdy_ventas), pdy_comision_pct:r2(F.pdy_comision_pct), pdy_mercaderia_pct:r2(F.pdy_mercaderia_pct), meta_excedente_pct:r2(F.meta_excedente_pct) };
@@ -1319,11 +1321,14 @@ function cieLimpio(F){
 function cieCambio(){
   var F = CIE.form; if(!F || CIE.err) return false;
   if(F.id) return JSON.stringify(cieLimpio(F)) !== CIE.orig;
-  return montoDe(F.ventas) > 0 || Object.keys(F.M).some(function(k){ return montoDe(F.M[k]) > 0; });
+  return montoDe(F.ventas) > 0 || montoDe(F.pdy_ventas) > 0 || Object.keys(F.M).some(function(k){ return montoDe(F.M[k]) > 0; });
 }
+// PedidosYa no se carga a mano: es ventas PedidosYa × comisión (35 %)
+var CIE_PDY = "Apps de delivery|PedidosYa";
+function cieVal(F, k){ return k === CIE_PDY ? montoDe(F.pdy_ventas) * (F.pdy_comision_pct == null || F.pdy_comision_pct === "" ? 35 : montoDe(F.pdy_comision_pct)) / 100 : montoDe(F.M[k]); }
 function cieCalc(F){
   var ventas = montoDe(F.ventas), porCat = {}, gas = 0, inv = 0;
-  CIE_CATS.forEach(function(c){ var s = 0; c.subs.forEach(function(sb){ s += montoDe(F.M[c.n + "|" + sb]); }); porCat[c.n] = s; });
+  CIE_CATS.forEach(function(c){ var s = 0; c.subs.forEach(function(sb){ s += cieVal(F, c.n + "|" + sb); }); porCat[c.n] = s; });
   F.otros.forEach(function(g){ porCat[g.categoria] = (porCat[g.categoria] || 0) + g.monto; });
   Object.keys(porCat).forEach(function(k){ if(k === CIE_INV) inv += porCat[k]; else gas += porCat[k]; });
   var res = ventas - gas, dias = F.dias || cieDiasMes(F.mes);
@@ -1360,7 +1365,7 @@ function cieSolEl(){
     if(CIE.vista === "cat"){   // vista de categorías: anillo solo, etiquetas al costado; click = abre sus subcategorías
       var clic = function(){ CIE.sel = CIE.sel === cat.n ? null : cat.n; redibujar(); };
       if(abierta === cat.n){
-        var sb = cat.subs.map(function(n){ return [n, montoDe(F.M[cat.n + "|" + n])]; }).filter(function(x){ return x[1] > 0; }), b = a;
+        var sb = cat.subs.map(function(n){ return [n, cieVal(F, cat.n + "|" + n)]; }).filter(function(x){ return x[1] > 0; }), b = a;
         sb.forEach(function(x, i){
           var b1 = b + x[1] / c.gas * T, t = sb.length < 2 ? 0 : -0.3 + 0.75 * i / (sb.length - 1);
           arco(R0 - 22, R2 + 26, b, b1, cieTono(cat.c, t), cat.n + " › " + x[0] + ": " + plata(x[1])).addEventListener("click", clic);
@@ -1378,7 +1383,7 @@ function cieSolEl(){
     }
     arco(0, R0, a, a1, cat.c, cat.n + ": " + plata(tot) + " (" + ciePct(tot / c.gas * 100) + " del gasto)");
     if(a1 - a > 0.6){ var m = pt(R0 * 0.62, (a + a1) / 2); etiquetas.push(["cie-sol-c", m[0], m[1] + 4, cat.n, "middle"]); }
-    var subs = cat.subs.map(function(sb){ return [sb, montoDe(F.M[cat.n + "|" + sb])]; }).filter(function(x){ return x[1] > 0; });
+    var subs = cat.subs.map(function(sb){ return [sb, cieVal(F, cat.n + "|" + sb)]; }).filter(function(x){ return x[1] > 0; });
     var b = a;
     subs.forEach(function(x, i){
       var b1 = b + x[1] / c.gas * T, t = subs.length < 2 ? 0 : -0.3 + 0.75 * i / (subs.length - 1);
@@ -1419,7 +1424,8 @@ function cieSolEl(){
 }
 function cieRefrescar(){
   var F = CIE.form, c = cieCalc(F);
-  document.querySelectorAll("[data-cie-pc]").forEach(function(n){ var k = n.getAttribute("data-cie-pc"); n.textContent = c.ventas ? ciePct(c.pc(montoDe(F.M[k]))) : "—"; });
+  document.querySelectorAll("[data-cie-pc]").forEach(function(n){ var k = n.getAttribute("data-cie-pc"); n.textContent = c.ventas ? ciePct(c.pc(cieVal(F, k))) : "—"; });
+  document.querySelectorAll("[data-cie-auto]").forEach(function(n){ n.textContent = plata(cieVal(F, n.getAttribute("data-cie-auto"))); });
   document.querySelectorAll("[data-cie-cat]").forEach(function(n){ var k = n.getAttribute("data-cie-cat"), v = c.porCat[k] || 0;
     n.querySelector(".v").textContent = plata(v); n.querySelector(".p").textContent = c.ventas ? ciePct(c.pc(v)) : "—"; });
   var tot = [["cie-t-gas", c.gas], ["cie-t-res", c.res], ["cie-t-inv", c.inv], ["cie-t-fin", c.res - c.inv]];
@@ -1450,7 +1456,8 @@ function cierreEl(){
   dias.addEventListener("input", function(){ var n = parseInt(dias.value, 10); F.dias = n > 0 && n <= 31 ? n : null; cieRefrescar(); });
   box.appendChild(el("div", { cls:"cie-top" },
     el("label", { cls:"proy-f" }, el("span", { cls:"pl", text:"Ventas totales del mes" }), inMonto(F, "ventas", "Ventas totales del mes"), el("span", { cls:"pn", id:"cie-prom" })),
-    el("label", { cls:"proy-f" }, el("span", { cls:"pl", text:"Días abiertos" }), dias)));
+    el("label", { cls:"proy-f" }, el("span", { cls:"pl", text:"Días abiertos" }), dias),
+    el("label", { cls:"proy-f" }, el("span", { cls:"pl", text:"Ventas PedidosYa" }), inMonto(F, "pdy_ventas", "Ventas PedidosYa"))));
 
   var c = cieCalc(F);
   var tb = el("tbody");
@@ -1460,7 +1467,8 @@ function cierreEl(){
     tb.appendChild(tr);
     cat.subs.forEach(function(sb){
       var k = cat.n + "|" + sb;
-      tb.appendChild(el("tr", { cls:"cie-sub" }, el("td", { text:sb }), el("td", { cls:"num" }, inMonto(F.M, k, cat.n + " " + sb)), el("td", { cls:"num", "data-cie-pc":k })));
+      var imp = cat.auto ? el("td", { cls:"num cie-auto", "data-cie-auto":k, title:"Ventas PedidosYa × " + fmt(F.pdy_comision_pct || 35) + " %" }) : el("td", { cls:"num" }, inMonto(F.M, k, cat.n + " " + sb));
+      tb.appendChild(el("tr", { cls:"cie-sub" }, el("td", { text: cat.auto ? sb + " (ventas × " + fmt(F.pdy_comision_pct || 35) + " %)" : sb }), imp, el("td", { cls:"num", "data-cie-pc":k })));
     });
     F.otros.filter(function(g){ return g.categoria === cat.n; }).forEach(function(g){
       tb.appendChild(el("tr", { cls:"cie-sub" }, el("td", { text:g.concepto }), el("td", { cls:"num", text:plata(g.monto) }), el("td", { cls:"num", text:ciePct(c.pc(g.monto)) })));
@@ -1488,7 +1496,7 @@ function cieHist(){
   if(!L.length) return el("div", { cls:"empty", text:"Sin cierres guardados todavía." });
   var tb = el("tbody");
   L.forEach(function(r){
-    var x = cieMontos(r.gastos), c = cieCalc({ mes:r.mes, ventas:r.ventas, dias:r.dias, M:x.M, otros:x.otros });
+    var x = cieMontos(r.gastos), c = cieCalc({ mes:r.mes, ventas:r.ventas, dias:r.dias, M:x.M, otros:x.otros, pdy_ventas:r.pdy_ventas, pdy_comision_pct:r.pdy_comision_pct });
     function n(v, neg){ return el("td", { cls:"num" + (neg && v < 0 ? " neg" : ""), text:plata(v) }); }
     function p(v){ return el("td", { cls:"num pc" + (v < 0 ? " neg" : ""), text:c.ventas ? ciePct(c.pc(v)) : "—" }); }
     var tr = el("tr", { cls: r.mes === CIE.mes ? "on" : "", tabindex:"0", title:"Abrir el cierre de " + cieMesTxt(r.mes) },
