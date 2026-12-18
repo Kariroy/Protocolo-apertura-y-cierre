@@ -91,7 +91,7 @@ export async function onRequestGet({ request, env }) {
     ventas.data.forEach((s) => { ventasTotal += Number((s.attributes || {}).total) || 0; });
 
     // Categorías de gastos (para armar categoría › subcategoría con la categoría padre)
-    const cats = await todas(tk, "/expense-categories", {});
+    const cats = await todas(tk, "/expense-categories", { "fields[expenseCategory]": "name,parentCategory" });
     const catPorId = {};
     cats.data.forEach((c) => {
       const padre = (((c.relationships || {}).parentCategory || {}).data || {}).id || null;
@@ -103,6 +103,8 @@ export async function onRequestGet({ request, env }) {
     // Gastos del mes (por fecha del gasto), sin los anulados
     const gastos = await todas(tk, "/expenses", {
       "filter[date]": `and(gte.${R.desdeDia},lte.${R.hastaDia})`,
+      // sin fields Fudo devuelve solo id y tipo
+      "fields[expense]": "amount,canceled,date,expenseCategory",
     });
     const suma = {};
     let anulados = 0;
