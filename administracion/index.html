@@ -344,7 +344,17 @@
   .cie-sol-s{font:500 11px Archivo,sans-serif;fill:#1c1a17}
   .cie-sol-p{font:500 10.5px Archivo,sans-serif;fill:#9aa0a6}
   .cie-nota{margin:1mm 0 0;font-size:8.5pt;color:var(--muted);text-align:center}
-  .regrow.cie-on{background:var(--chip)}
+  .cie-hist{width:100%;border-collapse:collapse;font-size:9pt}
+  .cie-hist th{font:700 7pt/1.2 'IBM Plex Mono',monospace;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);text-align:left;padding:0 2mm 1.6mm;border-bottom:1px solid var(--ink);white-space:nowrap}
+  .cie-hist td{padding:2mm;border-bottom:1px solid var(--line);white-space:nowrap}
+  .cie-hist .num{text-align:right;font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums}
+  .cie-hist td.mes{font-weight:700}
+  .cie-hist td.pc{color:var(--muted);font-size:8.5pt}
+  .cie-hist td.neg{color:var(--warn)}
+  .cie-hist tbody tr{cursor:pointer}
+  .cie-hist tbody tr:hover td{background:#e6f0fb}
+  .cie-hist tbody tr.on td{background:var(--chip)}
+  .cie-hist tbody tr:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
   /* Arqueo de caja */
   .arq-tbl{width:100%;border-collapse:collapse;font-size:10.5pt}
   .arq-tbl th{font:700 7pt/1.2 'IBM Plex Mono',monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);
@@ -1474,20 +1484,26 @@ function cierreEl(){
   return box;
 }
 function cieHist(){
-  var wrap = el("div", { cls:"list bal-hist" });
   var L = CIE.lista || [];
-  if(!L.length){ wrap.appendChild(el("div", { cls:"empty", text:"Sin cierres guardados todavía." })); return wrap; }
+  if(!L.length) return el("div", { cls:"empty", text:"Sin cierres guardados todavía." });
+  var tb = el("tbody");
   L.forEach(function(r){
-    var x = cieMontos(r.gastos), c = cieCalc({ mes:r.mes, ventas:r.ventas, dias:r.dias, M:x.M, otros:x.otros });
-    var row = el("button", { cls:"regrow" + (r.mes === CIE.mes ? " cie-on" : ""), type:"button" },
-      el("div", { cls:"rd" }, el("div", { cls:"rf", text:cieMesTxt(r.mes) }),
-        el("div", { cls:"rt", text:"Ventas " + plata(c.ventas) + " · gastos " + plata(c.gas) })),
-      el("div", { cls:"chips" }, el("div", { text:plata(c.res) }), el("div", { cls: c.res >= 0 ? "up" : "down", text:ciePct(c.pc(c.res)) })),
-      el("span", { cls:"chev", text:"›" }));
-    row.addEventListener("click", function(){ if(r.mes !== CIE.mes){ cieIrMes(r.mes); window.scrollTo({ top:0, behavior:"smooth" }); } });
-    wrap.appendChild(row);
+    var x = cieMontos(r.gastos), c = cieCalc({ mes:r.mes, ventas:r.ventas, dias:r.dias, M:x.M, otros:x.otros }), fin = c.res - c.inv;
+    function n(v, neg){ return el("td", { cls:"num" + (neg && v < 0 ? " neg" : ""), text:plata(v) }); }
+    function p(v){ return el("td", { cls:"num pc" + (v < 0 ? " neg" : ""), text:c.ventas ? ciePct(c.pc(v)) : "—" }); }
+    var tr = el("tr", { cls: r.mes === CIE.mes ? "on" : "", tabindex:"0", title:"Abrir el cierre de " + cieMesTxt(r.mes) },
+      el("td", { cls:"mes", text:cieMesTxt(r.mes) }), n(c.ventas), n(c.ventas / c.dias),
+      n(c.gas), p(c.gas), n(c.res, true), p(c.res), n(c.inv), n(fin, true), p(fin));
+    function abrir(){ if(r.mes !== CIE.mes){ cieIrMes(r.mes); window.scrollTo({ top:0, behavior:"smooth" }); } }
+    tr.addEventListener("click", abrir);
+    tr.addEventListener("keydown", function(e){ if(e.key === "Enter") abrir(); });
+    tb.appendChild(tr);
   });
-  return wrap;
+  var h = el("tr");
+  ["Mes", "Ventas", "Promedio diario", "Gastos operativos", "% ventas", "Resultado operativo", "% ventas", "Inversión", "Después de inversión", "% ventas"].forEach(function(t, i){
+    h.appendChild(el("th", { cls: i ? "num" : "", text:t }));
+  });
+  return el("div", { cls:"cie-tw" }, el("table", { cls:"cie-hist" }, el("thead", {}, h), tb));
 }
 function renderCierre(pane){
   if(CIE.err === "sin-tabla"){ pane.appendChild(el("div", { cls:"aviso" }, el("b", { text:"Falta crear la tabla del cierre de mes. " }),
