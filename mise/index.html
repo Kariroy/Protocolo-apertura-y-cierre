@@ -520,7 +520,7 @@ async function init(){
 /* copia local de la lista compartida, para volver a ella al instante */
 const LIST_KEY = "mise:lista";
 function readCachedList(){
-  try{ const v = JSON.parse(localStorage.getItem(LIST_KEY)); return Array.isArray(v) && v.length ? v : null; }catch(e){ return null; }
+  try{ let v = JSON.parse(localStorage.getItem(LIST_KEY)); v = Array.isArray(v) ? v.filter(r=>!esHoy(r)) : null; return v && v.length ? v : null; }catch(e){ return null; }
 }
 function cacheList(){
   try{
@@ -542,8 +542,10 @@ function restart(){
 async function fetchList(){
   const { data, error } = await sb.from(TABLE).select("*").order("position",{ascending:true});
   if(error) throw error;
-  return data || [];
+  return (data || []).filter(r=>!esHoy(r));   // las viejas "Tareas de hoy" quedan en la base pero no se muestran
 }
+/* "Tareas de hoy" ya no van en Mise: ahora son las tareas sueltas del Encargado en Protocolos → Tareas del día */
+function esHoy(r){ return catLabel(r && r.cat)===CAT_HOY; }
 /* la lista "existe" cuando tiene algo más que tareas de hoy cargadas de antemano */
 function isRealList(rows){ return rows.some(r=>catLabel(r.cat)!==CAT_HOY); }
 async function publishList(){
@@ -729,56 +731,10 @@ function confirmDialog(msg, onYes, yesLabel){
   app.appendChild(scrim);
 }
 
-/* agregar una tarea al checklist a mano: "Tareas de hoy" (las que deja el encargado) */
+/* "Tareas de hoy" (las que dejaba el encargado): se mudaron a Protocolos → Tareas del día. Se conserva el nombre
+   para no mostrar las filas viejas que quedan en mise_lista (cat 'Tareas de hoy' o 'Agregados'). */
 const CAT_HOY = "Tareas de hoy";
 function catLabel(c){ return c==="Agregados" ? CAT_HOY : c; }   // listas viejas guardadas como "Agregados"
-async function addManual(txt){
-  const t=(txt||"").trim(); if(!t) return;
-  if(sb && state==="home"){   // todavía no hay lista: queda guardada para cuando se termine el swipe
-    try{
-      const { error } = await sb.from(TABLE).insert([{ cat:CAT_HOY, txt:t, comment:null, done:false, position:POS_HOY+PENDING.length }]);
-      if(error) throw error;
-      PENDING = (await fetchList()).filter(r=>catLabel(r.cat)===CAT_HOY);
-      startRealtime();
-      render();
-      return;
-    }catch(e){ /* si falla, cae a local */ }
-  }
-  if(sb && state!=="home"){
-    try{
-      const base = Array.isArray(SHARED)? SHARED : [];
-      const maxPos = base.length? Math.max(...base.map(r=>r.position||0)) : -1;
-      const { error } = await sb.from(TABLE).insert([{ cat:CAT_HOY, txt:t, comment:null, done:false, position:maxPos+1 }]);
-      if(error) throw error;
-      const rows = await fetchList();
-      SHARED = rows.sort((a,b)=>a.position-b.position);
-      startRealtime();
-      state="done"; render();
-      return;
-    }catch(e){ /* si falla, cae a local */ }
-  }
-  LOCAL_EXTRA.push({ id:"x"+(_lx++), cat:CAT_HOY, txt:t, comment:null, status:"producir" });
-  render();
-}
-
-/* control "＋ Agregar tarea" (se despliega en un input) */
-function addTaskControl(onAdd){
-  const box=el("div",{cls:"addtask"});
-  function paintBtn(){ box.innerHTML=""; box.appendChild(el("button",{cls:"addtask-btn",text:"＋ Agregar tarea",onClick:openIn})); }
-  function openIn(){
-    box.innerHTML="";
-    const inp=el("input",{cls:"addtask-input",type:"text",placeholder:"Nueva tarea…"});
-    const ok=el("button",{cls:"addtask-ok",text:"Agregar"});
-    const doAdd=()=>{ const v=inp.value.trim(); if(v){ onAdd(v); } else { paintBtn(); } };
-    ok.addEventListener("click",doAdd);
-    inp.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); doAdd(); } if(e.key==="Escape"){ paintBtn(); } });
-    box.appendChild(el("div",{cls:"addtask-row"}, inp, ok));
-    setTimeout(()=>{ try{inp.focus()}catch(e){} },30);
-  }
-  paintBtn();
-  return box;
-}
-
 function render(){
   const prevList = app.querySelector(".list");
   const sc = prevList ? prevList.scrollTop : 0;
@@ -823,18 +779,11 @@ function home(w){
       el("div",{},el("div",{cls:"t",text:"Producir"}),el("div",{cls:"s",text:"Va a la lista de tareas"}))
     )
   );
-  const pend = sb ? PENDING : LOCAL_EXTRA;
-  const hoy=el("div",{cls:"hoybox"},
-    el("div",{cls:"hoyt",text:CAT_HOY}),
-    el("div",{cls:"hoylist"}, pend.map(t=>el("div",{cls:"hoyrow"},
-      el("span",{text:t.txt}),
-      el("button",{cls:"hoydel","aria-label":"Quitar",text:"✕",onClick:()=>removePending(t)})))),
-    addTaskControl(addManual));
   const bottom=el("div",{},
     el("div",{cls:"count",html:`<b>${DECK.length}</b> ítems para revisar`}),
     el("button",{cls:"btn",text:"Empezar",onClick:()=>{state="swipe";render()}})
   );
-  w.append(top,legend,hoy,bottom);
+  w.append(top,legend,bottom);
 }
 
 /* ---------- PIN ---------- */
@@ -1481,7 +1430,7 @@ function doneShared(w){
     w.appendChild(el("div",{cls:"empty"},
       el("div",{cls:"big",text:"✅"}), el("h2",{text:"¡Todo listo!"}),
       el("p",{text:"No quedó nada para producir hoy."})));
-    w.appendChild(el("div",{cls:"foot"}, addTaskControl(addManual), el("button",{cls:"restart",text:"Volver a empezar",onClick:restart})));
+    w.appendChild(el("div",{cls:"foot"}, el("button",{cls:"restart",text:"Volver a empezar",onClick:restart})));
     return;
   }
   const fecha=new Date().toLocaleDateString("es-UY",{weekday:"long",day:"numeric",month:"long"});
@@ -1505,7 +1454,7 @@ function doneShared(w){
     gd._upd();
     list.appendChild(gd);
   });
-  const foot=el("div",{cls:"foot"}, addTaskControl(addManual), el("button",{cls:"restart",text:"Volver a empezar",onClick:restart}));
+  const foot=el("div",{cls:"foot"}, el("button",{cls:"restart",text:"Volver a empezar",onClick:restart}));
   w.append(head,list,foot); updateBar();
 }
 
@@ -1517,7 +1466,7 @@ function doneLocal(w){
     w.appendChild(el("div",{cls:"empty"},
       el("div",{cls:"big",text:"✅"}), el("h2",{text:"¡Todo listo!"}),
       el("p",{text:"No quedó nada para producir hoy."})));
-    w.appendChild(el("div",{cls:"foot"}, addTaskControl(addManual), el("button",{cls:"restart",text:"Volver a empezar",onClick:restart})));
+    w.appendChild(el("div",{cls:"foot"}, el("button",{cls:"restart",text:"Volver a empezar",onClick:restart})));
     return;
   }
   const fecha=new Date().toLocaleDateString("es-UY",{weekday:"long",day:"numeric",month:"long"});
@@ -1549,7 +1498,7 @@ function doneLocal(w){
     gd._upd();
     list.appendChild(gd);
   });
-  const foot=el("div",{cls:"foot"}, addTaskControl(addManual), el("button",{cls:"restart",text:"Volver a empezar",onClick:restart}));
+  const foot=el("div",{cls:"foot"}, el("button",{cls:"restart",text:"Volver a empezar",onClick:restart}));
   w.append(head,list,foot); updateBar();
 }
 
