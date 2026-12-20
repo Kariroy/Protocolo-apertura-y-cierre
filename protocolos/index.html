@@ -1666,7 +1666,8 @@ function rtStartRealtime(){
 /* no re-dibujar el inicio si la persona está en otra pantalla; en Rutinas sí, cuidando el scroll y el editor abierto */
 function rtRender(){
   if(state.screen === "home") render();
-  else if(state.screen === "rutinas" && !document.querySelector(".rt-sheet") && !document.querySelector(".modal-scrim")) render();
+  else if(state.screen === "rutinas" && !document.querySelector(".rt-sheet") && !document.querySelector(".modal-scrim") &&
+    !(document.activeElement && document.activeElement.type === "search")) render();
 }
 async function rtWrite(fn){
   _rtLocalAt = Date.now();
@@ -1737,18 +1738,24 @@ function renderRutinas(wrap){
   /* desplegable de roles */
   var sel = el("select", { cls:"rt-rol", "aria-label":"Rol" });
   RT.roles.forEach(function(g){ sel.appendChild(el("option", { value:g.id, text:g.nombre })); });
+  sel.appendChild(el("option", { value:"+all", text:"☰ Todas las rutinas" }));
   sel.appendChild(el("option", { disabled:true, text:"──────────" }));
   sel.appendChild(el("option", { value:"+new", text:"＋ Nuevo rol…" }));
-  sel.appendChild(el("option", { value:"+ren", text:"✎ Renombrar este rol…" }));
-  if(RT.roles.length > 1) sel.appendChild(el("option", { value:"+del", text:"🗑 Borrar este rol…" }));
-  sel.value = rtRolCur();
+  if(!rtAllView){
+    sel.appendChild(el("option", { value:"+ren", text:"✎ Renombrar este rol…" }));
+    if(RT.roles.length > 1) sel.appendChild(el("option", { value:"+del", text:"🗑 Borrar este rol…" }));
+  }
+  var selCur = function(){ return rtAllView ? "+all" : rtRolCur(); };
+  sel.value = selCur();
   sel.addEventListener("change", function(){
-    var v = sel.value; sel.value = rtRolCur();
-    if(v === "+new") rtNeedAdmin(rtNewRol);
+    var v = sel.value; sel.value = selCur();
+    if(v === "+all"){ rtAllView = true; render(); }
+    else if(v === "+new") rtNeedAdmin(rtNewRol);
     else if(v === "+ren") rtNeedAdmin(rtRenRol);
     else if(v === "+del") rtNeedAdmin(rtDelRol);
-    else { rtRol = v; lsSet("rt-rol", v); render(); }
+    else { rtAllView = false; rtRol = v; lsSet("rt-rol", v); render(); }
   });
+  if(rtAllView){ renderRtAll(wrap, sel); return; }
 
   /* semana */
   var mon = rtAdd(cur, -rtDow(cur)), week = el("div", { cls:"rt-week" });
@@ -1807,6 +1814,78 @@ function renderRutinas(wrap){
   wrap.appendChild(el("div", { cls:"rfoot" },
     el("button", { cls:"btn", text:"＋ Rutina", onClick:function(){ rtNeedAdmin(function(){ rtOpenEd(null); }); } }),
     el("div", { cls:"synced"+(sb && !RT.err ? "" : " off"), text: !sb ? "Sin conexión — modo local (no se comparte)" : RT.err ? "No se pudo sincronizar (¿falta correr 021_rutinas.sql?)" : "Rutinas compartidas en vivo" })
+  ));
+}
+/* ---- ☰ Todas las rutinas: lista completa por rol, con buscador (como en Planes) ---- */
+var rtAllView = false, rtAllQ = "";
+function rtNorm2(s){ return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+function rtSchedText(r){
+  var d = (r.dias || []).slice().sort();
+  if(!r.nth && !(r.mes_dias && r.mes_dias.length) && d.length && d.length <= 3)
+    return (d.length === 1 ? "cada " : "") + rtJoin(d.map(function(x){ return RT_DAY_NAMES[x]; }));
+  return rtWhenText(r) || "todos los días";
+}
+function renderRtAll(wrap, sel){
+  var total = RT.rutinas.length;
+  var q = el("input", { type:"search", placeholder:"Buscar rutina…", value:rtAllQ });
+  q.style.cssText = "width:100%;margin-top:12px;font:500 16px Archivo,sans-serif;padding:10px 11px;border:1px solid var(--line);border-radius:1.5mm;background:var(--card);color:var(--ink);-webkit-user-select:text;user-select:text;";
+  noBubble(q);
+  wrap.appendChild(el("div", { cls:"rtop" },
+    el("div", { cls:"rhead" },
+      el("button", { cls:"iconbtn", onClick:goHome, "aria-label":"Volver" }, icon("arrow", 20, "#6B6155")),
+      el("h1", { text:"Rutinas" }),
+      sel
+    ),
+    el("div", { cls:"rt-sec-h", style:{ marginTop:"12px", borderBottom:"none", paddingBottom:"0" } },
+      el("span", { text:"Todas las rutinas" }), el("span", { text: total + (total === 1 ? " rutina" : " rutinas") })),
+    q
+  ));
+  var list = el("div", { cls:"rlist" });
+  function paint(){
+    list.innerHTML = "";
+    var words = rtNorm2(rtAllQ).split(/\s+/).filter(Boolean), shown = 0;
+    RT.roles.forEach(function(g){
+      var items = RT.rutinas.filter(function(r){
+        if(r.rol !== g.id) return false;
+        var hay = rtNorm2(r.nombre + " " + (r.notas || "") + " " + g.nombre);
+        return words.every(function(w){ return hay.indexOf(w) >= 0; });
+      }).sort(function(a, b){
+        var sa = RT_SLOTS.map(function(s){ return s.id; }).indexOf(a.momento), sb2 = RT_SLOTS.map(function(s){ return s.id; }).indexOf(b.momento);
+        return sa !== sb2 ? sa - sb2 : (a.position||0) - (b.position||0);
+      });
+      if(!items.length) return;
+      shown += items.length;
+      var sec = el("div", { cls:"rt-sec" }, el("div", { cls:"rt-sec-h" }, el("span", { text:g.nombre }), el("span", { text:String(items.length) })));
+      items.forEach(function(r){
+        var slot = RT_SLOTS.filter(function(s){ return s.id === r.momento; })[0];
+        var it = el("div", { cls:"rt-item" },
+          el("div", { cls:"rt-main" },
+            el("div", { cls:"rt-name", text:r.nombre }),
+            el("div", { cls:"rt-meta" },
+              el("span", { text: rtSchedText(r) }),
+              slot ? el("span", { text: slot.name }) : null,
+              r.hora ? el("span", { text: r.hora }) : null,
+              r.pasa ? el("span", { cls:"rt-late", text: r.pasa === 2 ? "↪ pasa (no de semana)" : "↪ pasa al día siguiente" }) : null,
+              r.notas ? el("span", { text:"• notas" }) : null)),
+          el("button", { cls:"rt-b", title:"Pasar a otro rol", "aria-label":"Pasar a otro rol", "data-act":"mover", text:"⇄" }),
+          el("button", { cls:"rt-b", title:"Editar", "aria-label":"Editar rutina", "data-act":"editar", text:"✎" }));
+        it.addEventListener("click", function(e){
+          var b = e.target.closest("[data-act]");
+          if(b && b.dataset.act === "mover") rtNeedAdmin(function(){ rtMoveRol(r); });
+          else rtNeedAdmin(function(){ rtOpenEd(r); });
+        });
+        sec.appendChild(it);
+      });
+      list.appendChild(sec);
+    });
+    if(!shown) list.appendChild(el("div", { cls:"rt-empty", text: total ? "No hay rutinas que coincidan." : "Todavía no hay rutinas." }));
+  }
+  q.addEventListener("input", function(){ rtAllQ = q.value; paint(); });
+  paint();
+  wrap.appendChild(list);
+  wrap.appendChild(el("div", { cls:"rfoot" },
+    el("button", { cls:"btn", text:"＋ Rutina", onClick:function(){ rtNeedAdmin(function(){ rtOpenEd(null); }); } }),
+    el("div", { cls:"synced"+(sb && !RT.err ? "" : " off"), text: !sb ? "Sin conexión — modo local (no se comparte)" : RT.err ? "No se pudo sincronizar" : "Rutinas compartidas en vivo" })
   ));
 }
 function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]; }); }
