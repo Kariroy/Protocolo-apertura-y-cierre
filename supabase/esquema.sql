@@ -21,6 +21,7 @@ create table public.protocolos_items (
   proto text not null,
   txt text not null,
   "position" integer not null default 0,
+  rol text not null default 'empleado',          -- 022: qué rol llena el ítem (id de rutinas_roles)
   constraint protocolos_items_pkey primary key (id)
 );
 
@@ -35,6 +36,7 @@ create table public.protocolos_dia (
   terminado boolean not null default false,
   updated_at timestamp with time zone not null default now(),
   terminado_at timestamp with time zone,
+  roles_ok jsonb not null default '{}'::jsonb,   -- 022: roles que terminaron su parte { rol: timestamp }; terminado = todos
   constraint protocolos_dia_pkey primary key (id),
   constraint protocolos_dia_proto_dia_key unique (proto, dia)
 );
@@ -306,6 +308,7 @@ create table public.rutinas_roles (
   nombre text not null,
   position integer not null default 0,
   created_at timestamp with time zone not null default now(),
+  mise boolean not null default false,   -- 022: el rol llena la lista de Mise and Please
   constraint rutinas_roles_pkey primary key (id)
 );
 
