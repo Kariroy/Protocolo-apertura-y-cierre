@@ -289,6 +289,82 @@
   .hora-row .hclr{ border:none; background:transparent; color:var(--muted); font:700 8pt/1 'IBM Plex Mono',monospace;
     letter-spacing:.04em; text-transform:uppercase; cursor:pointer; padding:6px; text-decoration:underline; white-space:nowrap; }
   .horas .msg{ margin-top:8px; }
+
+  /* ============================================================
+     RUTINAS — copia de las Rutinas de Planes (arriba de los protocolos)
+     ============================================================ */
+  .rt-card{ display:flex; align-items:center; gap:14px; width:100%; padding:16px 18px; margin-bottom:14px; flex-shrink:0;
+    border:1px solid var(--line); border-left:1mm solid var(--accent); border-radius:2mm; background:var(--card); cursor:pointer; text-align:left; font-family:inherit; }
+  .rt-card:active{ transform:scale(.985); }
+  .rt-card .t{ font:700 19px/1.15 Archivo,sans-serif; color:var(--ink); }
+  .rt-card .s{ font:700 8pt/1.2 'IBM Plex Mono',monospace; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); margin-top:5px; }
+  .rt-card .pc{ margin-left:auto; font:700 15px 'IBM Plex Mono',monospace; color:var(--accent); }
+  .rts{ height:100vh; height:100dvh; display:flex; flex-direction:column; }
+  .rts .rtop{ padding:calc(env(safe-area-inset-top) + 16px) 16px 10px; border-bottom:1px solid var(--line); flex-shrink:0; }
+  .rts .rhead{ display:flex; align-items:center; gap:10px; }
+  .rts .rhead h1{ margin:0; font:700 18pt/1 Archivo,sans-serif; letter-spacing:-.015em; flex:1; }
+  .rt-rol{ font:700 9pt/1 'IBM Plex Mono',monospace; letter-spacing:.04em; text-transform:uppercase; color:var(--accent);
+    border:1px solid var(--line); background:var(--card); border-radius:1.5mm; padding:9px 8px; max-width:52%; }
+  .rt-nav{ display:flex; align-items:center; gap:8px; margin-top:12px; }
+  .rt-nav .arr{ width:36px; height:36px; border:1px solid var(--line); background:var(--card); border-radius:1.5mm; font-size:18px; cursor:pointer; color:var(--ink); }
+  .rt-nav .lab{ flex:1; border:none; background:transparent; text-align:left; cursor:pointer; font:700 17px/1.1 Archivo,sans-serif; color:var(--ink); padding:0 4px; }
+  .rt-nav .lab small{ display:block; font:600 8pt/1.4 'IBM Plex Mono',monospace; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); }
+  .rt-ring{ width:46px; height:46px; border-radius:50%; display:grid; place-items:center; flex:none;
+    background:conic-gradient(var(--green) calc(var(--p,0) * 1%), var(--chip) 0); }
+  .rt-ring span{ width:36px; height:36px; border-radius:50%; background:var(--cream); display:grid; place-items:center; font:700 10px 'IBM Plex Mono',monospace; }
+  .rt-week{ display:grid; grid-template-columns:repeat(7,1fr); gap:5px; margin-top:12px; }
+  .rt-wd{ border:1px solid var(--line); background:var(--card); border-radius:1.5mm; padding:6px 0 5px; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:2px; font-family:inherit; color:var(--ink); }
+  .rt-wd .l{ font:700 7.5pt 'IBM Plex Mono',monospace; color:var(--muted); }
+  .rt-wd .n{ font:700 14px Archivo,sans-serif; }
+  .rt-wd .bar{ width:70%; height:3px; background:var(--chip); }
+  .rt-wd .bar i{ display:block; height:100%; background:var(--green); }
+  .rt-wd.today{ border-color:var(--accent); }
+  .rt-wd.sel{ background:var(--accent); border-color:var(--accent); color:#fff; }
+  .rt-wd.sel .l{ color:#dbe5f4; }
+  .rt-wd.future{ opacity:.55; }
+  .rts .rlist{ flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:6px 16px 16px; }
+  .rt-sec{ margin-top:14px; }
+  .rt-sec-h{ font:700 8.5pt/1 'IBM Plex Mono',monospace; letter-spacing:.07em; text-transform:uppercase; color:var(--muted);
+    padding-bottom:6px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; }
+  .rt-item{ display:flex; align-items:center; gap:12px; padding:12px 4px; border-bottom:1px solid var(--line); cursor:pointer; }
+  .rt-chk{ width:28px; height:28px; flex:none; border:2px solid #b9b0a2; border-radius:1mm; display:grid; place-items:center; font:800 16px Archivo,sans-serif; color:#fff; }
+  .rt-item.done .rt-chk{ background:var(--green); border-color:var(--green); }
+  .rt-item.miss .rt-chk{ background:#b3261e; border-color:#b3261e; }
+  .rt-item.done .rt-name{ color:var(--muted); text-decoration:line-through; }
+  .rt-item.locked{ cursor:default; opacity:.6; }
+  .rt-main{ flex:1; min-width:0; }
+  .rt-name{ font-size:17px; font-weight:600; line-height:1.25; }
+  .rt-meta{ display:flex; flex-wrap:wrap; gap:4px 10px; margin-top:3px; font:600 8pt/1.3 'IBM Plex Mono',monospace; color:var(--muted); }
+  .rt-late{ color:var(--amber); }
+  .rt-b{ border:none; background:transparent; font-size:16px; color:var(--muted); cursor:pointer; padding:6px 4px; text-decoration:none; flex:none; }
+  .rt-note-dot{ width:9px; height:9px; border-radius:50%; background:var(--accent); display:inline-block; }
+  .rt-empty, .rt-msg{ margin-top:22px; text-align:center; color:var(--muted); font-size:14px; line-height:1.6; }
+  .rt-msg{ margin:12px 0 0; padding:9px 12px; border:1px dashed var(--line); border-radius:1.5mm; }
+  .rt-cheer{ margin-top:12px; padding:10px; text-align:center; border-radius:1.5mm; background:#eef7f1; color:var(--green); font-weight:700; }
+  .rts .rfoot{ flex-shrink:0; padding:10px 16px calc(env(safe-area-inset-bottom) + 12px); border-top:1px solid var(--line); background:var(--cream); }
+  .rts .rfoot .synced{ margin-top:7px; }
+  .rt-sheet{ position:fixed; inset:0; z-index:45; background:rgba(30,22,10,.38); display:flex; align-items:flex-end; justify-content:center; }
+  .rt-ed{ background:var(--cream); width:100%; max-width:440px; max-height:92dvh; overflow-y:auto; border-radius:2mm 2mm 0 0;
+    padding:18px 16px calc(env(safe-area-inset-bottom) + 16px); }
+  .rt-ed h3{ margin:0 0 12px; font:700 18pt/1 Archivo,sans-serif; border-bottom:1mm solid var(--accent); padding-bottom:8px; }
+  .rt-ed label.f{ display:block; font:700 8pt/1 'IBM Plex Mono',monospace; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin:14px 0 6px; }
+  .rt-ed input[type=text], .rt-ed input[type=time], .rt-ed textarea{ width:100%; font:500 16px Archivo,sans-serif; padding:10px 11px; border:1px solid var(--line);
+    border-radius:1.5mm; background:var(--card); color:var(--ink); -webkit-user-select:text; user-select:text; }
+  .rt-ed textarea{ min-height:70px; resize:vertical; }
+  .rt-ed input:focus, .rt-ed textarea:focus{ outline:none; border-color:var(--accent); }
+  .rt-chips{ display:flex; flex-wrap:wrap; gap:6px; }
+  .rt-chip{ border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:1.5mm; padding:8px 11px; min-width:38px;
+    font:700 9pt/1 'IBM Plex Mono',monospace; cursor:pointer; }
+  .rt-chip.on{ background:var(--accent); border-color:var(--accent); color:#fff; }
+  .rt-chips.small .rt-chip{ min-width:34px; padding:7px 0; }
+  .rt-quick{ display:flex; gap:12px; margin-top:6px; }
+  .rt-quick button{ border:none; background:transparent; color:var(--accent); font:700 8pt 'IBM Plex Mono',monospace; text-transform:uppercase; cursor:pointer; padding:2px 0; text-decoration:underline; }
+  .rt-ed .err{ color:var(--amber); font-weight:700; font-size:14px; min-height:18px; margin-top:10px; }
+  .rt-ed .acts{ display:flex; gap:10px; margin-top:12px; }
+  .rt-ed .acts .btn{ flex:1; padding:15px; }
+  .rt-ed .del{ margin-top:12px; width:100%; border:none; background:transparent; color:#b3261e; font:700 8.5pt 'IBM Plex Mono',monospace; text-transform:uppercase; cursor:pointer; padding:8px; }
+  .modal input.rt-in{ width:100%; font:600 17px Archivo,sans-serif; padding:11px; border:1px solid var(--line); border-radius:1.5mm; margin:0 0 6px; background:var(--cream); -webkit-user-select:text; user-select:text; }
+  .modal .rt-err{ color:var(--amber); font-size:13px; font-weight:700; min-height:16px; margin-bottom:10px; }
 </style>
 
 <div id="app"></div>
@@ -675,7 +751,9 @@ var _pinErr = "";
 async function init(){
   state.screen = "home";
   loadCache();                       // ítems y horarios de la última vez: decide al instante qué protocolo abrir
+  rtLoadCache();                     // rutinas de la última vez (para la tarjeta de Rutinas del inicio)
   if(!(sb && autoOpen())) render();
+  rtFetch();                         // rutinas compartidas (en segundo plano)
   if(!sb) return;
   var pItems = (async function(){
     var items = await fetchItems();
@@ -823,6 +901,7 @@ function render(){
   else if(state.screen === "pin") renderPin(wrap);
   else if(state.screen === "config") renderConfig(wrap);
   else if(state.screen === "registro") renderRegistro(wrap);
+  else if(state.screen === "rutinas") renderRutinas(wrap);
   app.appendChild(wrap);
   _renderedScreen = state.screen;
   if(prevScreen === state.screen){
@@ -851,6 +930,8 @@ function renderHome(wrap){
     el("h1", { text:"Protocolos" }),
     el("span", { cls:"sub", text:"¿Qué vas a registrar?" })
   ));
+
+  wrap.appendChild(rtHomeCard());
 
   var grid = el("div", { style:{ display:"flex", flexDirection:"column", gap:"14px", flex:"1", minHeight:"0" } });
   PROTO_KEYS.forEach(function(k){
@@ -1429,6 +1510,511 @@ function openSelect(col, idx, anchor){
 function syncNotaField(){
   var ta = document.getElementById("notasTurno");
   if(ta && ta.value !== NOTA) ta.value = NOTA;
+}
+
+/* ============================================================
+   RUTINAS — copia de las Rutinas de Planes, compartidas en el local
+   Tablas: rutinas_roles · rutinas · rutinas_marcas (021_rutinas.sql).
+   Marcar es libre (cualquiera); crear, editar, mover y los roles piden el PIN (una vez por sesión).
+   ============================================================ */
+var RT_DAYS = ["L","M","X","J","V","S","D"];
+var RT_DAY_NAMES = ["lunes","martes","miércoles","jueves","viernes","sábado","domingo"];
+var RT_MONTHS = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+var RT_SLOTS = [
+  { id:"manana", name:"☀ Mañana" },
+  { id:"tarde",  name:"◐ Tarde" },
+  { id:"noche",  name:"☾ Noche" },
+  { id:"libre",  name:"· Cualquier momento" }
+];
+var RT_NTH = { 1:"1.er", 2:"2.º", 3:"3.er", 4:"4.º", "-1":"último" };
+var RT_MAIN = "general";
+var RT_CARRY_MAX = 62;
+var RT = { roles:[{ id:RT_MAIN, nombre:"General", position:0 }], rutinas:[], done:{}, loaded:false };
+var rtCur = rtToday();
+var rtRol = lsGet("rt-rol") || RT_MAIN;
+var rtAdmin = false;
+try{ rtAdmin = sessionStorage.getItem("protocolos:rt-admin") === "1"; }catch(e){}
+var rtChannel = null, _rtFetchT = null, _rtLocalAt = 0;
+
+function rtToday(){ var t = new Date(); t.setHours(0,0,0,0); return t; }
+function rtKey(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function rtDow(d){ return (d.getDay()+6)%7; }
+function rtAdd(d, n){ var x = new Date(d); x.setDate(x.getDate()+n); return x; }
+function rtParse(k){ var p = String(k).slice(0,10).split("-"); return new Date(+p[0], +p[1]-1, +p[2]); }
+function rtUid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+function rtJoin(xs){ return xs.length > 1 ? xs.slice(0,-1).join(", ") + " y " + xs[xs.length-1] : xs[0]; }
+
+/* ---- reglas (las mismas de Planes) ---- */
+function rtOnDay(r, d){
+  if(r.nth){
+    if(r.nth.d.indexOf(rtDow(d)) < 0) return false;
+    var dim = new Date(d.getFullYear(), d.getMonth()+1, 0).getDate(), k = Math.ceil(d.getDate()/7);
+    return r.nth.n.indexOf(k) >= 0 || (r.nth.n.indexOf(-1) >= 0 && d.getDate()+7 > dim);
+  }
+  if(r.mes_dias && r.mes_dias.length){
+    var last = new Date(d.getFullYear(), d.getMonth()+1, 0).getDate(), n = d.getDate();
+    return r.mes_dias.some(function(m){ return Math.min(m, last) === n; });
+  }
+  return (r.dias || []).indexOf(rtDow(d)) >= 0;
+}
+function rtWhenText(r){
+  if(r.nth){
+    var ns = r.nth.n.slice().sort(function(a,b){ return (a<0?9:a)-(b<0?9:b); }).map(function(x){ return RT_NTH[x]; });
+    var ds = r.nth.d.slice().sort().map(function(x){ return RT_DAY_NAMES[x]; });
+    return rtJoin(ns) + " " + rtJoin(ds) + " de cada mes";
+  }
+  if(r.mes_dias && r.mes_dias.length){
+    var m = r.mes_dias.slice().sort(function(a,b){ return a-b; });
+    return (m.length > 1 ? "días " + rtJoin(m.map(String)) : "día " + m[0]) + " de cada mes";
+  }
+  var d = (r.dias||[]).slice().sort();
+  if(d.length === 7) return "";
+  if(d.join() === "0,1,2,3,4") return "lunes a viernes";
+  if(d.join() === "5,6") return "fin de semana";
+  return d.map(function(x){ return RT_DAYS[x]; }).join(" ");
+}
+function rtIsDone(d, r){ var m = RT.done[rtKey(d)]; return !!(m && m[r.id] === true); }
+function rtIsMiss(d, r){ var m = RT.done[rtKey(d)]; return !!(m && m[r.id] === "x"); }
+function rtWeekKey(d){ return rtKey(rtAdd(d, -rtDow(d))); }
+function rtPrevSched(r, d){
+  for(var i=1; i<=RT_CARRY_MAX; i++){
+    var x = rtAdd(d, -i);
+    if(r.creada && rtKey(x) < r.creada) return null;
+    if(rtOnDay(r, x)) return x;
+  }
+  return null;
+}
+/* «Si no se hace, pasa al día siguiente»: sigue apareciendo hasta que se marque o le vuelva a tocar (solo hasta hoy). */
+function rtCarryFrom(r, d){
+  if(!r.pasa || d > rtToday() || rtOnDay(r, d)) return null;
+  var s = rtPrevSched(r, d); if(!s) return null;
+  if(r.pasa === 2 && rtWeekKey(s) !== rtWeekKey(d)) return null;
+  for(var x = s; x < d; x = rtAdd(x, 1)) if(rtIsDone(x, r) || rtIsMiss(x, r)) return null;
+  return s;
+}
+function rtCarryText(s){
+  var t = rtToday(), dd = Math.round((t - s)/86400000);
+  return "↪ " + (rtKey(s) === rtKey(rtAdd(rtCur,-1)) && rtKey(rtCur) === rtKey(t) ? "de ayer" : "del " + RT_DAY_NAMES[rtDow(s)] + " " + s.getDate()) +
+    (dd >= 2 && rtKey(rtCur) === rtKey(t) ? " · " + dd + " días" : "");
+}
+function rtRolCur(){ return RT.roles.some(function(g){ return g.id === rtRol; }) ? rtRol : (RT.roles[0] ? RT.roles[0].id : RT_MAIN); }
+function rtRolById(id){ for(var i=0;i<RT.roles.length;i++) if(RT.roles[i].id === id) return RT.roles[i]; return null; }
+function rtInRol(r){ return (r.rol || RT_MAIN) === rtRolCur(); }
+function rtFor(d, rol){
+  var k = rtKey(d);
+  return RT.rutinas.filter(function(r){
+    return (rol === "*" || rtInRol(r)) && (!r.creada || r.creada <= k) && (rtOnDay(r, d) || rtCarryFrom(r, d));
+  }).sort(function(a, b){
+    if((a.position||0) !== (b.position||0)) return (a.position||0) - (b.position||0);
+    var ta = a.hora || "99", tb = b.hora || "99";
+    return ta < tb ? -1 : ta > tb ? 1 : a.nombre.localeCompare(b.nombre, "es");
+  });
+}
+function rtProgress(d, rol){
+  var rs = rtFor(d, rol); if(!rs.length) return null;
+  return Math.round(rs.filter(function(r){ return rtIsDone(d, r); }).length * 100 / rs.length);
+}
+
+/* ---- datos: caché local + Supabase ---- */
+function rtNorm(r){
+  return { id:r.id, rol:r.rol || RT_MAIN, nombre:r.nombre || "Rutina", dias:r.dias || [], mes_dias:(r.mes_dias && r.mes_dias.length) ? r.mes_dias : null,
+    nth:r.nth || null, momento:r.momento || "libre", hora:r.hora || "", pasa:+r.pasa || 0, notas:r.notas || "", position:+r.position || 0,
+    creada:r.creada ? String(r.creada).slice(0,10) : rtKey(rtToday()) };
+}
+function rtSaveCache(){ lsSet("rt", { roles:RT.roles, rutinas:RT.rutinas, done:RT.done }); }
+function rtLoadCache(){
+  var c = lsGet("rt"); if(!c) return;
+  if(c.roles && c.roles.length) RT.roles = c.roles;
+  RT.rutinas = (c.rutinas || []).map(rtNorm);
+  RT.done = c.done || {};
+}
+async function rtFetch(){
+  if(!sb){ RT.loaded = true; return; }
+  try{
+    var desde = rtKey(rtAdd(rtToday(), -(RT_CARRY_MAX + 14)));
+    var res = await Promise.all([
+      sb.from("rutinas_roles").select("*").order("position"),
+      sb.from("rutinas").select("*").order("position"),
+      sb.from("rutinas_marcas").select("dia,rutina_id,estado").gte("dia", desde)
+    ]);
+    if(res[0].error || res[1].error || res[2].error) throw (res[0].error || res[1].error || res[2].error);
+    if(Date.now() - _rtLocalAt < 1500){ rtFetchSoon(1200); return; }   // hay un cambio propio en camino
+    RT.roles = res[0].data.length ? res[0].data : [{ id:RT_MAIN, nombre:"General", position:0 }];
+    RT.rutinas = res[1].data.map(rtNorm);
+    var done = {};
+    res[2].data.forEach(function(m){
+      var k = String(m.dia).slice(0,10);
+      (done[k] || (done[k] = {}))[m.rutina_id] = m.estado === "hecha" ? true : "x";
+    });
+    RT.done = done; RT.loaded = true; RT.err = false;
+    rtSaveCache();
+    rtStartRealtime();
+  }catch(e){ RT.err = true; }
+  if(state.screen === "home" || state.screen === "rutinas") rtRender();
+}
+function rtFetchSoon(ms){ clearTimeout(_rtFetchT); _rtFetchT = setTimeout(rtFetch, ms || 400); }
+function rtStartRealtime(){
+  if(!sb || rtChannel) return;
+  try{
+    rtChannel = sb.channel("rutinas")
+      .on("postgres_changes", { event:"*", schema:"public", table:"rutinas_marcas" }, function(){ rtFetchSoon(500); })
+      .on("postgres_changes", { event:"*", schema:"public", table:"rutinas" }, function(){ rtFetchSoon(500); })
+      .on("postgres_changes", { event:"*", schema:"public", table:"rutinas_roles" }, function(){ rtFetchSoon(500); })
+      .subscribe();
+  }catch(e){ rtChannel = null; }
+}
+/* no re-dibujar el inicio si la persona está en otra pantalla; en Rutinas sí, cuidando el scroll y el editor abierto */
+function rtRender(){
+  if(state.screen === "home") render();
+  else if(state.screen === "rutinas" && !document.querySelector(".rt-sheet") && !document.querySelector(".modal-scrim")) render();
+}
+async function rtWrite(fn){
+  _rtLocalAt = Date.now();
+  rtSaveCache(); rtRender();
+  if(!sb) return;
+  try{ var r = await fn(); if(r && r.error) throw r.error; RT.err = false; }
+  catch(e){ RT.err = true; rtRender(); }
+  _rtLocalAt = Date.now();
+}
+function rtRowOut(r){
+  return { id:r.id, rol:r.rol, nombre:r.nombre, dias:r.dias, mes_dias:r.mes_dias, nth:r.nth, momento:r.momento, hora:r.hora,
+    pasa:r.pasa, notas:r.notas || null, position:r.position, creada:r.creada, updated_at:new Date().toISOString() };
+}
+
+/* ---- PIN para editar (una vez por sesión) ---- */
+function rtAsk(o, onOk){
+  var scrim = el("div",{cls:"modal-scrim"});
+  var close = function(){ scrim.remove(); };
+  var inp = o.input !== undefined ? el("input",{cls:"rt-in", type:o.pin?"password":"text", inputmode:o.pin?"numeric":"text", autocomplete:"off", placeholder:o.placeholder||""}) : null;
+  if(inp) inp.value = o.input || "";
+  var err = el("div",{cls:"rt-err"});
+  var ok = function(){
+    var v = inp ? inp.value.replace(/\s+/g," ").trim() : true;
+    if(inp && !v){ err.textContent = o.pin ? "Ingresá el PIN." : "Poné un nombre."; return; }
+    var msg = onOk(v);
+    if(typeof msg === "string"){ err.textContent = msg; if(inp){ inp.value = o.pin ? "" : inp.value; inp.focus(); } return; }
+    close();
+  };
+  if(inp) inp.addEventListener("keydown", function(e){ if(e.key === "Enter") ok(); });
+  var yes = el("button",{cls:"go", text:o.ok || "Aceptar", onClick:ok});
+  yes.style.background = o.danger ? "#b3261e" : "var(--accent)";
+  scrim.addEventListener("click", function(e){ if(e.target === scrim) close(); });
+  scrim.appendChild(el("div",{cls:"modal"}, el("p",{text:o.title}), inp, inp ? err : null,
+    el("div",{cls:"mrow"}, el("button",{text:"Cancelar", onClick:close}), yes)));
+  app.appendChild(scrim);
+  if(inp) setTimeout(function(){ try{ inp.focus(); }catch(e){} }, 60);
+}
+function rtNeedAdmin(fn){
+  if(rtAdmin){ fn(); return; }
+  rtAsk({ title:"PIN para editar las rutinas", input:"", pin:true, ok:"Entrar" }, function(v){
+    if(v !== ADMIN_PIN) return "PIN incorrecto";
+    rtAdmin = true; try{ sessionStorage.setItem("protocolos:rt-admin","1"); }catch(e){}
+    setTimeout(fn, 0);
+  });
+}
+
+/* ---- tarjeta del inicio (arriba de Apertura y Cierre) ---- */
+function rtHomeCard(){
+  var t = rtToday(), rs = rtFor(t, "*");
+  var hechas = rs.filter(function(r){ return rtIsDone(t, r); }).length;
+  var sub = !RT.rutinas.length ? "Tareas por rol y momento del día" : rs.length ? (hechas + " de " + rs.length + " hechas hoy") : "Nada programado para hoy";
+  return el("button", { cls:"rt-card", onClick:openRutinas },
+    el("div", { style:{ width:"44px", height:"44px", borderRadius:"1.5mm", background:"var(--accent)", color:"#fff", display:"grid", placeItems:"center", fontSize:"22px", flexShrink:"0" }, text:"↻" }),
+    el("div", null, el("div", { cls:"t", text:"Rutinas" }), el("div", { cls:"s", text:sub })),
+    rs.length ? el("div", { cls:"pc", text: Math.round(hechas*100/rs.length) + "%" }) : null,
+    icon("chevron", 22, "var(--accent)")
+  );
+}
+function openRutinas(){ _touched = true; rtCur = rtToday(); state.screen = "rutinas"; render(); rtFetchSoon(10); }
+
+/* ---- pantalla de Rutinas ---- */
+function renderRutinas(wrap){
+  wrap.className = "wrap rts";
+  var t = rtToday(), cur = rtCur, isFuture = cur > t;
+  var rel = rtKey(cur) === rtKey(t) ? "Hoy" : rtKey(cur) === rtKey(rtAdd(t,-1)) ? "Ayer" : rtKey(cur) === rtKey(rtAdd(t,1)) ? "Mañana" : cap(RT_DAY_NAMES[rtDow(cur)]);
+  var p = rtProgress(cur);
+
+  /* desplegable de roles */
+  var sel = el("select", { cls:"rt-rol", "aria-label":"Rol" });
+  RT.roles.forEach(function(g){ sel.appendChild(el("option", { value:g.id, text:g.nombre })); });
+  sel.appendChild(el("option", { disabled:true, text:"──────────" }));
+  sel.appendChild(el("option", { value:"+new", text:"＋ Nuevo rol…" }));
+  sel.appendChild(el("option", { value:"+ren", text:"✎ Renombrar este rol…" }));
+  if(RT.roles.length > 1) sel.appendChild(el("option", { value:"+del", text:"🗑 Borrar este rol…" }));
+  sel.value = rtRolCur();
+  sel.addEventListener("change", function(){
+    var v = sel.value; sel.value = rtRolCur();
+    if(v === "+new") rtNeedAdmin(rtNewRol);
+    else if(v === "+ren") rtNeedAdmin(rtRenRol);
+    else if(v === "+del") rtNeedAdmin(rtDelRol);
+    else { rtRol = v; lsSet("rt-rol", v); render(); }
+  });
+
+  /* semana */
+  var mon = rtAdd(cur, -rtDow(cur)), week = el("div", { cls:"rt-week" });
+  for(var i=0;i<7;i++){
+    (function(d, i){
+      var pr = d > t ? 0 : (rtProgress(d) || 0);
+      week.appendChild(el("button", { cls:"rt-wd"+(rtKey(d)===rtKey(t)?" today":"")+(rtKey(d)===rtKey(cur)?" sel":"")+(d>t?" future":""),
+        onClick:function(){ rtCur = d; render(); } },
+        el("span",{cls:"l",text:RT_DAYS[i]}), el("span",{cls:"n",text:d.getDate()}),
+        el("span",{cls:"bar"}, el("i",{style:{width:pr+"%"}}))));
+    })(rtAdd(mon, i), i);
+  }
+
+  wrap.appendChild(el("div", { cls:"rtop" },
+    el("div", { cls:"rhead" },
+      el("button", { cls:"iconbtn", onClick:goHome, "aria-label":"Volver" }, icon("arrow", 20, "#6B6155")),
+      el("h1", { text:"Rutinas" }),
+      sel
+    ),
+    el("div", { cls:"rt-nav" },
+      el("button", { cls:"arr", text:"‹", onClick:function(){ rtCur = rtAdd(rtCur,-1); render(); } }),
+      el("button", { cls:"lab", onClick:function(){ rtCur = rtToday(); render(); } },
+        rel, el("small", { text: RT_DAY_NAMES[rtDow(cur)] + " " + cur.getDate() + " " + RT_MONTHS[cur.getMonth()].slice(0,3) })),
+      el("button", { cls:"arr", text:"›", onClick:function(){ rtCur = rtAdd(rtCur,1); render(); } }),
+      el("div", { cls:"rt-ring", style:{ "--p": p || 0 } }, el("span", { text: p === null ? "–" : p + "%" }))
+    ),
+    week
+  ));
+  wrap.querySelector(".rt-ring").style.setProperty("--p", p || 0);
+
+  /* lista por momento del día */
+  var list = el("div", { cls:"rlist" });
+  var rs = rtFor(cur), rol = rtRolById(rtRolCur()), rname = rol ? rol.nombre : "General";
+  var otros = RT.roles.filter(function(g){ return g.id !== rtRolCur() && RT.rutinas.some(function(r){ return r.rol === g.id; }); });
+  if(!RT.rutinas.some(rtInRol)){
+    list.appendChild(el("div", { cls:"rt-empty", html:
+      "«" + esc(rname) + "» todavía no tiene rutinas." +
+      (otros.length ? "<br>Hay rutinas en " + otros.map(function(g){ return "«" + esc(g.nombre) + "»"; }).join(", ") + ": elegí el rol arriba." : "") +
+      "<br>Tocá «＋ Rutina» para programar una: qué, qué días y en qué momento." }));
+  } else if(!rs.length){
+    list.appendChild(el("div", { cls:"rt-empty", text:"No hay rutinas de «" + rname + "» para este día." }));
+  } else {
+    if(isFuture) list.appendChild(el("div", { cls:"rt-msg", text:"Día futuro: se puede ver, pero no marcar." }));
+    if(p === 100) list.appendChild(el("div", { cls:"rt-cheer", text:"✓ ¡Día completo!" }));
+    RT_SLOTS.forEach(function(sl){
+      var items = rs.filter(function(r){ return (r.momento || "libre") === sl.id; });
+      if(!items.length) return;
+      var nd = items.filter(function(r){ return rtIsDone(cur, r); }).length;
+      var sec = el("div", { cls:"rt-sec" }, el("div", { cls:"rt-sec-h" }, el("span",{text:sl.name}), el("span",{text:nd+"/"+items.length})));
+      items.forEach(function(r){ sec.appendChild(rtItemEl(r, cur, isFuture)); });
+      list.appendChild(sec);
+    });
+  }
+  wrap.appendChild(list);
+
+  wrap.appendChild(el("div", { cls:"rfoot" },
+    el("button", { cls:"btn", text:"＋ Rutina", onClick:function(){ rtNeedAdmin(function(){ rtOpenEd(null); }); } }),
+    el("div", { cls:"synced"+(sb && !RT.err ? "" : " off"), text: !sb ? "Sin conexión — modo local (no se comparte)" : RT.err ? "No se pudo sincronizar (¿falta correr 021_rutinas.sql?)" : "Rutinas compartidas en vivo" })
+  ));
+}
+function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]; }); }
+
+function rtItemEl(r, cur, isFuture){
+  var done = rtIsDone(cur, r), miss = rtIsMiss(cur, r), from = rtCarryFrom(r, cur);
+  var meta = el("div", { cls:"rt-meta" },
+    from ? el("span", { cls:"rt-late", text:rtCarryText(from) }) : null,
+    r.hora ? el("span", { text:r.hora }) : null,
+    rtWhenText(r) ? el("span", { text:rtWhenText(r) }) : null);
+  var link = (r.notas || "").match(/https?:\/\/[^\s<)\]]+/);
+  var item = el("div", { cls:"rt-item"+(done?" done":"")+(miss?" miss":"")+(isFuture?" locked":"") },
+    el("span", { cls:"rt-chk", text: done ? "✓" : miss ? "✗" : "" }),
+    el("div", { cls:"rt-main" }, el("div", { cls:"rt-name", text:r.nombre }), meta),
+    link ? el("a", { cls:"rt-b", href:link[0], target:"_blank", rel:"noopener", title:"Abrir link", text:"🔗" }) : null,
+    r.notas ? el("button", { cls:"rt-b", title:"Ver notas", "aria-label":"Ver notas", "data-act":"notas" }, el("span",{cls:"rt-note-dot"})) : null,
+    el("button", { cls:"rt-b", title:"Pasar a otro rol", "aria-label":"Pasar a otro rol", "data-act":"mover", text:"⇄" }),
+    el("button", { cls:"rt-b", title:"Editar", "aria-label":"Editar rutina", "data-act":"editar", text:"✎" })
+  );
+  item.addEventListener("click", function(e){
+    if(e.target.closest("a")) return;
+    var b = e.target.closest("[data-act]");
+    if(b){
+      if(b.dataset.act === "notas") rtAsk({ title: r.nombre + "\n\n" + r.notas, ok:"Listo" }, function(){});
+      else if(b.dataset.act === "mover") rtNeedAdmin(function(){ rtMoveRol(r); });
+      else rtNeedAdmin(function(){ rtOpenEd(r); });
+      return;
+    }
+    if(isFuture) return;
+    rtToggle(r, cur);
+  });
+  return item;
+}
+/* cada toque: sin marcar → ✓ hecha → ✗ no hecha → sin marcar */
+function rtToggle(r, d){
+  var k = rtKey(d), m = RT.done[k] || (RT.done[k] = {}), now;
+  if(m[r.id] === true){ m[r.id] = "x"; now = "no"; }
+  else if(m[r.id]){ delete m[r.id]; now = null; }
+  else { m[r.id] = true; now = "hecha"; buzz(12); }
+  if(!Object.keys(m).length) delete RT.done[k];
+  rtWrite(function(){
+    return now ? sb.from("rutinas_marcas").upsert({ dia:k, rutina_id:r.id, estado:now, updated_at:new Date().toISOString() })
+               : sb.from("rutinas_marcas").delete().eq("dia", k).eq("rutina_id", r.id);
+  });
+}
+
+/* ---- roles ---- */
+function rtNewRol(){
+  rtAsk({ title:"Nuevo rol", input:"", placeholder:"Ej.: Barista, Cocina, Encargado…", ok:"Crear" }, function(v){
+    var g = { id:rtUid(), nombre:v, position:RT.roles.length };
+    RT.roles.push(g); rtRol = g.id; lsSet("rt-rol", g.id);
+    rtWrite(function(){ return sb.from("rutinas_roles").insert(g); });
+  });
+}
+function rtRenRol(){
+  var g = rtRolById(rtRolCur()); if(!g) return;
+  rtAsk({ title:"Nombre de este rol", input:g.nombre, ok:"Guardar" }, function(v){
+    g.nombre = v;
+    rtWrite(function(){ return sb.from("rutinas_roles").upsert({ id:g.id, nombre:g.nombre, position:g.position || 0 }); });
+  });
+}
+function rtDelRol(){
+  var g = rtRolById(rtRolCur()); if(!g || RT.roles.length < 2) return;
+  var to = RT.roles.filter(function(x){ return x.id !== g.id; })[0];
+  var n = RT.rutinas.filter(function(r){ return r.rol === g.id; }).length;
+  rtAsk({ title:"¿Borrar el rol «" + g.nombre + "»?" + (n ? " Sus " + n + " rutina(s) pasan a «" + to.nombre + "», con lo marcado." : ""), ok:"Borrar", danger:true }, function(){
+    RT.rutinas.forEach(function(r){ if(r.rol === g.id) r.rol = to.id; });
+    RT.roles = RT.roles.filter(function(x){ return x.id !== g.id; });
+    rtRol = to.id; lsSet("rt-rol", to.id);
+    rtWrite(async function(){
+      var a = await sb.from("rutinas").update({ rol:to.id }).eq("rol", g.id); if(a.error) return a;
+      return sb.from("rutinas_roles").delete().eq("id", g.id);
+    });
+  });
+}
+function rtMoveRol(r){
+  var others = RT.roles.filter(function(g){ return g.id !== r.rol; });
+  if(!others.length){
+    rtAsk({ title:"Pasar «" + r.nombre + "» a un rol nuevo", input:"", placeholder:"Ej.: Barista", ok:"Crear y pasar" }, function(v){
+      var g = { id:rtUid(), nombre:v, position:RT.roles.length };
+      RT.roles.push(g); r.rol = g.id;
+      rtWrite(async function(){ var a = await sb.from("rutinas_roles").insert(g); if(a.error) return a; return sb.from("rutinas").update({ rol:g.id }).eq("id", r.id); });
+    });
+    return;
+  }
+  var scrim = el("div",{cls:"modal-scrim"}), close = function(){ scrim.remove(); };
+  var chips = el("div",{cls:"rt-chips", style:{ marginBottom:"18px" }});
+  others.forEach(function(g){
+    chips.appendChild(el("button",{cls:"rt-chip", text:g.nombre, onClick:function(){
+      close(); r.rol = g.id;
+      rtWrite(function(){ return sb.from("rutinas").update({ rol:g.id, updated_at:new Date().toISOString() }).eq("id", r.id); });
+    }}));
+  });
+  scrim.addEventListener("click", function(e){ if(e.target === scrim) close(); });
+  scrim.appendChild(el("div",{cls:"modal"}, el("p",{text:"Pasar «" + r.nombre + "» a…"}), chips,
+    el("div",{cls:"mrow"}, el("button",{text:"Cancelar", onClick:close}))));
+  app.appendChild(scrim);
+}
+
+/* ---- editor de rutina (como en Planes) ---- */
+function rtOpenEd(r){
+  var E = {
+    nombre: r ? r.nombre : "",
+    rep: r && r.nth ? "nth" : r && r.mes_dias ? "month" : "week",
+    dias: r && r.dias.length ? r.dias.slice() : [0,1,2,3,4,5,6],
+    mes: r && r.mes_dias ? r.mes_dias.slice() : [],
+    nthN: r && r.nth ? r.nth.n.slice() : [1],
+    nthD: r && r.nth ? r.nth.d.slice() : [2],
+    rol: r ? r.rol : rtRolCur(),
+    momento: r ? r.momento : "manana",
+    hora: r ? r.hora : "",
+    pasa: r ? r.pasa : 0,
+    notas: r ? r.notas : ""
+  };
+  var sheet = el("div",{cls:"rt-sheet"}), box = el("div",{cls:"rt-ed"});
+  sheet.appendChild(box);
+  sheet.addEventListener("click", function(e){ if(e.target === sheet) close(); });
+  function close(){ sheet.remove(); render(); }
+  function toggle(arr, v){ var i = arr.indexOf(v); if(i >= 0) arr.splice(i,1); else arr.push(v); }
+  function chipRow(opts, isOn, onTap, small){
+    var row = el("div",{cls:"rt-chips"+(small?" small":"")});
+    opts.forEach(function(o){ row.appendChild(el("button",{type:"button", cls:"rt-chip"+(isOn(o.v)?" on":""), title:o.t||"", text:o.l, onClick:function(){ onTap(o.v); paint(); }})); });
+    return row;
+  }
+  var nameIn = el("input",{type:"text", placeholder:"Ej.: Limpiar la vitrina", value:E.nombre});
+  nameIn.addEventListener("input", function(){ E.nombre = nameIn.value; });
+  var horaIn = el("input",{type:"time", value:E.hora});
+  horaIn.addEventListener("input", function(){ E.hora = horaIn.value; });
+  var notasIn = el("textarea",{placeholder:"Cómo se hace, link a la guía…"});
+  notasIn.value = E.notas;
+  notasIn.addEventListener("input", function(){ E.notas = notasIn.value; });
+  [nameIn, horaIn, notasIn].forEach(noBubble);
+  var dyn = el("div"), err = el("div",{cls:"err"});
+
+  function paint(){
+    dyn.innerHTML = "";
+    var days = RT_DAYS.map(function(l,i){ return { v:i, l:l, t:RT_DAY_NAMES[i] }; });
+    dyn.appendChild(el("label",{cls:"f", text:"Se repite"}));
+    dyn.appendChild(chipRow([{v:"week",l:"Días de la semana"},{v:"month",l:"Días del mes"},{v:"nth",l:"1.er, último…"}],
+      function(v){ return E.rep === v; }, function(v){ E.rep = v; }));
+    if(E.rep === "week"){
+      dyn.appendChild(el("label",{cls:"f", text:"Qué días"}));
+      dyn.appendChild(chipRow(days, function(v){ return E.dias.indexOf(v) >= 0; }, function(v){ toggle(E.dias, v); }));
+      dyn.appendChild(el("div",{cls:"rt-quick"},
+        el("button",{type:"button", text:"Todos", onClick:function(){ E.dias = [0,1,2,3,4,5,6]; paint(); }}),
+        el("button",{type:"button", text:"Lunes a viernes", onClick:function(){ E.dias = [0,1,2,3,4]; paint(); }}),
+        el("button",{type:"button", text:"Fin de semana", onClick:function(){ E.dias = [5,6]; paint(); }})));
+    } else if(E.rep === "month"){
+      var md = []; for(var n=1;n<=31;n++) md.push({ v:n, l:String(n) });
+      dyn.appendChild(el("label",{cls:"f", text:"Qué días del mes (si el mes no tiene ese día, va el último)"}));
+      dyn.appendChild(chipRow(md, function(v){ return E.mes.indexOf(v) >= 0; }, function(v){ toggle(E.mes, v); }, true));
+    } else {
+      dyn.appendChild(el("label",{cls:"f", text:"Cuál"}));
+      dyn.appendChild(chipRow([1,2,3,4,-1].map(function(x){ return { v:x, l:RT_NTH[x] }; }), function(v){ return E.nthN.indexOf(v) >= 0; }, function(v){ toggle(E.nthN, v); }));
+      dyn.appendChild(el("label",{cls:"f", text:"Qué día de la semana"}));
+      dyn.appendChild(chipRow(days, function(v){ return E.nthD.indexOf(v) >= 0; }, function(v){ toggle(E.nthD, v); }));
+    }
+    if(RT.roles.length > 1){
+      dyn.appendChild(el("label",{cls:"f", text:"Rol"}));
+      dyn.appendChild(chipRow(RT.roles.map(function(g){ return { v:g.id, l:g.nombre }; }), function(v){ return E.rol === v; }, function(v){ E.rol = v; }));
+    }
+    dyn.appendChild(el("label",{cls:"f", text:"Momento del día"}));
+    dyn.appendChild(chipRow(RT_SLOTS.map(function(s){ return { v:s.id, l:s.name }; }), function(v){ return E.momento === v; }, function(v){ E.momento = v; }));
+    dyn.appendChild(el("label",{cls:"f", text:"Si no se hace"}));
+    dyn.appendChild(chipRow([{v:0,l:"Queda ese día"},{v:1,l:"Pasa al día siguiente"},{v:2,l:"Pasa, pero no de semana"}],
+      function(v){ return E.pasa === v; }, function(v){ E.pasa = v; }));
+  }
+  paint();
+
+  var save = el("button",{cls:"btn", text:"Guardar", onClick:function(){
+    var nombre = E.nombre.replace(/\s+/g," ").trim();
+    if(!nombre){ err.textContent = "Poné un nombre."; nameIn.focus(); return; }
+    if(E.rep === "nth" ? (!E.nthN.length || !E.nthD.length) : !(E.rep === "month" ? E.mes : E.dias).length){
+      err.textContent = E.rep === "nth" ? "Elegí cuál (1.er, 2.º…) y qué día de la semana." : "Elegí al menos un día."; return;
+    }
+    var data = { nombre:nombre, rol:E.rol, momento:E.momento, hora:E.hora || "", pasa:E.pasa, notas:E.notas.trim(),
+      dias: E.rep === "week" ? E.dias.slice().sort() : [],
+      mes_dias: E.rep === "month" ? E.mes.slice().sort(function(a,b){ return a-b; }) : null,
+      nth: E.rep === "nth" ? { n:E.nthN.slice(), d:E.nthD.slice().sort() } : null };
+    var row;
+    if(r){ Object.assign(r, data); row = r; }
+    else {
+      row = rtNorm(Object.assign({ id:rtUid(), creada:rtKey(rtToday()), position:RT.rutinas.reduce(function(m,x){ return Math.max(m, x.position||0); }, 0) + 1 }, data));
+      RT.rutinas.push(row);
+    }
+    if(row.rol !== rtRolCur()){ rtRol = row.rol; lsSet("rt-rol", row.rol); }
+    sheet.remove();
+    rtWrite(function(){ return sb.from("rutinas").upsert(rtRowOut(row)); });
+  }});
+  box.append(
+    el("h3",{text: r ? "Editar rutina" : "Nueva rutina"}),
+    el("label",{cls:"f", text:"Qué"}), nameIn,
+    dyn,
+    el("label",{cls:"f", text:"Hora (opcional)"}), horaIn,
+    el("label",{cls:"f", text:"Notas (opcional)"}), notasIn,
+    err,
+    el("div",{cls:"acts"}, el("button",{cls:"btn ghost", text:"Cancelar", onClick:close}), save),
+    r ? el("button",{cls:"del", text:"Borrar rutina", onClick:function(){
+      rtAsk({ title:"¿Borrar la rutina «" + r.nombre + "» y lo marcado?", ok:"Borrar", danger:true }, function(){
+        sheet.remove();
+        RT.rutinas = RT.rutinas.filter(function(x){ return x.id !== r.id; });
+        Object.keys(RT.done).forEach(function(k){ delete RT.done[k][r.id]; if(!Object.keys(RT.done[k]).length) delete RT.done[k]; });
+        rtWrite(function(){ return sb.from("rutinas").delete().eq("id", r.id); });
+      });
+    }}) : null
+  );
+  app.appendChild(sheet);
+  if(!r) setTimeout(function(){ try{ nameIn.focus(); }catch(e){} }, 60);
 }
 
 init();

@@ -298,6 +298,43 @@ create table public.notas_prueba (
 );
 
 
+-- ============ Rutinas (Protocolos → sección Rutinas, 021) ============
+-- Roles (desplegable), rutinas (qué, días, momento, hora, si pasa al día siguiente) y lo marcado por día.
+
+create table public.rutinas_roles (
+  id text not null,
+  nombre text not null,
+  position integer not null default 0,
+  created_at timestamp with time zone not null default now(),
+  constraint rutinas_roles_pkey primary key (id)
+);
+
+create table public.rutinas (
+  id text not null,
+  rol text not null default 'general',
+  nombre text not null,
+  dias integer[] not null default '{}',
+  mes_dias integer[],
+  nth jsonb,
+  momento text not null default 'manana',
+  hora text not null default '',
+  pasa integer not null default 0,
+  notas text,
+  position integer not null default 0,
+  creada date not null default (now() at time zone 'America/Montevideo')::date,
+  updated_at timestamp with time zone not null default now(),
+  constraint rutinas_pkey primary key (id)
+);
+
+create table public.rutinas_marcas (
+  dia date not null,
+  rutina_id text not null references public.rutinas(id) on delete cascade,
+  estado text not null check (estado in ('hecha', 'no')),
+  updated_at timestamp with time zone not null default now(),
+  constraint rutinas_marcas_pkey primary key (dia, rutina_id)
+);
+
+
 -- ============ Seguridad por filas (RLS) ============
 -- OJO: hoy todas las reglas están abiertas (using (true)): cualquiera con la URL
 -- y la anon key puede leer, cambiar o borrar. Se cierra cuando se haga el login.
@@ -321,6 +358,9 @@ alter table public.balance_proyeccion   enable row level security;
 alter table public.balance_otros        enable row level security;
 alter table public.arqueos              enable row level security;
 alter table public.notas_prueba         enable row level security;
+alter table public.rutinas_roles        enable row level security;
+alter table public.rutinas              enable row level security;
+alter table public.rutinas_marcas       enable row level security;
 
 create policy "acceso publico protocolos_items" on public.protocolos_items
   as permissive for all to anon using (true) with check (true);
@@ -358,6 +398,12 @@ create policy "acceso publico balance_otros" on public.balance_otros
   as permissive for all to anon using (true) with check (true);
 create policy "acceso publico arqueos" on public.arqueos
   as permissive for all to anon using (true) with check (true);
+create policy "acceso publico rutinas_roles" on public.rutinas_roles
+  as permissive for all to anon using (true) with check (true);
+create policy "acceso publico rutinas" on public.rutinas
+  as permissive for all to anon using (true) with check (true);
+create policy "acceso publico rutinas_marcas" on public.rutinas_marcas
+  as permissive for all to anon using (true) with check (true);
 create policy "acceso publico prueba" on public.notas_prueba
   as permissive for all to public using (true) with check (true);
 
@@ -366,6 +412,9 @@ create policy "acceso publico prueba" on public.notas_prueba
 
 alter publication supabase_realtime add table public.mise_lista;
 alter publication supabase_realtime add table public.protocolos_dia;
+alter publication supabase_realtime add table public.rutinas;
+alter publication supabase_realtime add table public.rutinas_marcas;
+alter publication supabase_realtime add table public.rutinas_roles;
 
 
 -- ============ Registro diario de Mise (función + trigger) ============
