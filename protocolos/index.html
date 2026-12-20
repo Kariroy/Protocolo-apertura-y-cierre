@@ -1696,6 +1696,7 @@ function rtAsk(o, onOk){
     var msg = onOk(v);
     if(typeof msg === "string"){ err.textContent = msg; if(inp){ inp.value = o.pin ? "" : inp.value; inp.focus(); } return; }
     close();
+    if(!o.pin) rtRender();   // lo que cambió adentro del aviso se dibuja ahora que el aviso se cerró
   };
   if(inp) inp.addEventListener("keydown", function(e){ if(e.key === "Enter") ok(); });
   var yes = el("button",{cls:"go", text:o.ok || "Aceptar", onClick:ok});
