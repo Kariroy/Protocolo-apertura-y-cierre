@@ -299,6 +299,21 @@
   .card .ctx{ font-family:'IBM Plex Mono',monospace; border-radius:1mm; }
   .card .tag{ border-radius:1mm; font-family:'IBM Plex Mono',monospace; }
   .cbtn, .cchip, .cinput{ border-radius:1.5mm; }
+  /* tarjeta de grupo (subítems) */
+  .gcard{ touch-action:pan-y; padding:24px 20px 14px; justify-content:flex-start; }
+  .gcard .txt{ font-size:27px; }
+  .ghint{ margin:6px 0 10px; font:600 11px/1.3 'IBM Plex Mono',monospace; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+  .glist{ flex:1; min-height:0; overflow-y:auto; border-top:1px solid var(--line); }
+  .gitem{ display:flex; align-items:center; flex-wrap:wrap; gap:12px; padding:12px 2px; border-bottom:1px solid var(--line); cursor:pointer; }
+  .gbox{ width:26px; height:26px; flex:none; display:grid; place-items:center; border:1.5px solid var(--muted); border-radius:1mm; background:var(--card); color:transparent; font-size:16px; font-weight:800; }
+  .gmain{ flex:1; min-width:0; }
+  .gname{ font:600 18px/1.25 Archivo,sans-serif; }
+  .gdesc{ margin-top:2px; font-size:13.5px; line-height:1.3; color:var(--muted); }
+  .gitem.on .gbox{ background:var(--green); border-color:var(--green); color:#fff; }
+  .gitem.on .gname{ text-decoration:line-through; color:var(--muted); }
+  .gitem .cwrap{ margin-top:0; max-width:100%; }
+  .gitem .cbtn{ padding:7px 11px; }
+  .gitem.on .cwrap{ display:none; }
   .act{ border-radius:1.5mm; font:700 15px/1.2 Archivo,sans-serif; border-width:1.5px; }
   .act small{ font-family:'IBM Plex Mono',monospace; }
 
@@ -380,6 +395,7 @@ const ADMIN_PIN   = "1234";         // PIN para abrir Configuración
 const COLUMNS = [
   { key:"cat", label:"Categoría", type:"select", emptyDefault:"Sin categoría" },
   { key:"txt", label:"Ítem",      type:"text",   required:true },
+  { key:"ctx", label:"Grupo",     type:"select", allowEmpty:true, nuevo:"Nuevo" },   // mismo grupo + misma categoría = una sola tarjeta con subítems
   { key:"descripcion", label:"Descripción", type:"text" }   // cuándo hace falta / cuánto (opcional)
 ];
 
@@ -472,7 +488,21 @@ function dataToRows(data){
   }));
   return rows;
 }
-function setDeck(deck){ DECK = deck; rebuildColors(); }
+function setDeck(deck){ DECK = deck; STEPS = buildSteps(deck); rebuildColors(); }
+
+/* ---- tarjetas del swipe: un ítem suelto, o un grupo de subítems (misma categoría y mismo grupo) ---- */
+let STEPS = [];   // cada paso = [ítem] o [subítem, subítem, …]
+function buildSteps(deck){
+  const steps=[], byKey=new Map();
+  deck.forEach(d=>{
+    const g=(d.ctx||"").trim();
+    if(!g){ steps.push([d]); return; }
+    const k=JSON.stringify([d.cat||"", g.toLowerCase()]);
+    if(byKey.has(k)) byKey.get(k).push(d);
+    else { const st=[d]; byKey.set(k,st); steps.push(st); }
+  });
+  return steps;
+}
 
 /* ---- Supabase (con respaldo local si no está configurado / sin red) ---- */
 let sb = null;
@@ -490,12 +520,12 @@ let LOCAL_EXTRA = [];   // tareas manuales en modo local (sin Supabase)
 let _lx = 0;
 
 const app = document.getElementById("app");
-let state, pos, hist;
+let state, pos;
 let _pinErr = "";
 
 /* ---- arranque ---- */
 async function init(){
-  state="home"; pos=0; hist=[]; SHARED=null;
+  state="home"; pos=0; SHARED=null;
   setDeck(buildDeckFromData(DATA));
   // si había una lista abierta (ej. se fue al Inicio y volvió), mostrarla ya
   const cached = sb ? readCachedList() : null;
@@ -529,7 +559,7 @@ function cacheList(){
   }catch(e){}
 }
 
-function reset(){ state="home"; pos=0; hist=[]; SHARED=null; PENDING=[]; LOCAL_EXTRA=[]; DECK.forEach(d=>{d.status=null;d.comment=null;}); render(); }
+function reset(){ state="home"; pos=0; SHARED=null; PENDING=[]; LOCAL_EXTRA=[]; DECK.forEach(d=>{d.status=null;d.comment=null;d.tick=false;}); render(); }
 
 function restart(){
   confirmDialog("¿Seguro que querés volver a empezar? Se borra la lista actual y todos vuelven al inicio.", async ()=>{
@@ -840,7 +870,7 @@ function useTab(id){
 
 async function enterConfig(){
   CFG_MSG="";
-  CFG_ROWS_BY = { items: DECK.map(d=>({ cat:d.cat||"", txt:d.txt||"", descripcion:d.desc||"" })), tareas: [] };
+  CFG_ROWS_BY = { items: DECK.map(d=>({ cat:d.cat||"", txt:d.txt||"", ctx:d.ctx||"", descripcion:d.desc||"" })), tareas: [] };
   CFG_FILTERS_BY = { items:{}, tareas:{} };
   useTab("items");
   state="config"; render();
@@ -1070,7 +1100,7 @@ function config(w){
 /* recarga las filas de la pestaña activa desde su fuente (tras guardar/restaurar) */
 async function reloadCurTab(){
   if(CFG_TAB==="items"){
-    CFG_ROWS_BY.items = DECK.map(d=>({ cat:d.cat||"", txt:d.txt||"", descripcion:d.desc||"" }));
+    CFG_ROWS_BY.items = DECK.map(d=>({ cat:d.cat||"", txt:d.txt||"", ctx:d.ctx||"", descripcion:d.desc||"" }));
     CFG_ROWS = CFG_ROWS_BY.items;
   } else {
     try{
@@ -1192,7 +1222,7 @@ function openSelect(col, idx, anchor){
     });
   }
 
-  const nin=el("input",{type:"text",placeholder:"Nueva "+col.label.toLowerCase()+"…"}); noBubble(nin);
+  const nin=el("input",{type:"text",placeholder:(col.nuevo||"Nueva")+" "+col.label.toLowerCase()+"…"}); noBubble(nin);
   const addOne=()=>{ const t=nin.value.trim(); if(t){ CFG_ROWS[idx][key]=t; closePopovers(); render(); } };
   nin.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); addOne(); } });
   const addBtn=el("button",{text:"＋",onClick:addOne});
@@ -1209,17 +1239,35 @@ function openSelect(col, idx, anchor){
 function swipe(w){
   const done_n=pos;
   const top=el("div",{cls:"top"},
-    el("div",{cls:"prog"}, el("i",{style:`width:${(done_n/DECK.length)*100}%`})),
-    el("div",{cls:"cnt",text:`${done_n} / ${DECK.length}`})
+    el("div",{cls:"prog"}, el("i",{style:`width:${(done_n/STEPS.length)*100}%`})),
+    el("div",{cls:"cnt",text:`${done_n} / ${STEPS.length}`})
   );
   const stage=el("div",{cls:"stage"});
   const flash=el("div",{cls:"flash"});
-  const upcoming=DECK.slice(pos, pos+2).reverse();
-  upcoming.forEach((item,i)=>{
+  const upcoming=STEPS.slice(pos, pos+2).reverse();
+  let paintGo=()=>{};
+  upcoming.forEach((step,i)=>{
     const isTop = i===upcoming.length-1;
-    stage.appendChild(cardEl(item,isTop,flash,stage));
+    stage.appendChild(step.length>1 ? groupCardEl(step,isTop,()=>paintGo()) : cardEl(step[0],isTop,flash,stage));
   });
   stage.appendChild(flash);
+
+  const cur=STEPS[pos];
+  if(cur && cur.length>1){   // grupo: se tachan los que están; "Listo" manda el resto a producir
+    const n=el("small",{});
+    const go=el("button",{cls:"act go",onClick:()=>finishGroup(cur,false,stage,flash)}, n, "Listo");
+    paintGo=()=>{
+      const f=cur.filter(d=>!d.tick).length;
+      n.textContent = f ? "PRODUCIR "+f : "NADA QUE PRODUCIR";
+      go.classList.toggle("prod",f>0); go.classList.toggle("listo",f===0);
+    };
+    paintGo();
+    w.append(top,stage,el("div",{cls:"actions"},
+      el("button",{cls:"act listo",onClick:()=>finishGroup(cur,true,stage,flash),html:'<small>TACHAR TODOS</small>Está todo'}),
+      el("button",{cls:"act back",disabled:pos===0,onClick:goBack,html:'↶<small>VOLVER</small>'}),
+      go));
+    return;
+  }
 
   const actions=el("div",{cls:"actions"},
     el("button",{cls:"act listo",onClick:()=>commitTop("listo",stage,flash),html:'<small>← IZQUIERDA</small>Está listo'}),
@@ -1244,7 +1292,44 @@ function cardEl(item,isTop,flash,stage){
   return c;
 }
 
-function commentAffordance(item){
+/* tarjeta de grupo: checklist de subítems. Tocar = ya está (tachado); lo que no se tacha va a producir */
+function groupCardEl(step,isTop,onChange){
+  const c=el("div",{cls:"card gcard"});
+  c.style.setProperty("--cat", catColor(step[0].cat));
+  c.appendChild(el("div",{cls:"cathead"}, el("span",{cls:"cdot"}), el("span",{cls:"cname",text:step[0].cat})));
+  c.appendChild(el("div",{cls:"txt",text:step[0].ctx}));
+  c.appendChild(el("div",{cls:"ghint",text:"Tocá los que ya están"}));
+  const list=el("div",{cls:"glist"});
+  step.forEach(d=>{
+    const row=el("div",{cls:"gitem"+(d.tick?" on":""),role:"checkbox",tabindex:isTop?"0":"-1","aria-checked":String(!!d.tick)},
+      el("div",{cls:"gbox",text:"✓"}),
+      el("div",{cls:"gmain"}, el("div",{cls:"gname",text:d.txt}), d.desc ? el("div",{cls:"gdesc",text:d.desc}) : null));
+    if(isTop){
+      const flip=()=>{ d.tick=!d.tick; row.classList.toggle("on",d.tick); row.setAttribute("aria-checked",String(d.tick)); if(d.tick) buzz(12); onChange(); };
+      row.addEventListener("click",flip);
+      row.addEventListener("keydown",e=>{ if(e.target===row && (e.key==="Enter"||e.key===" ")){ e.preventDefault(); flip(); } });
+      row.appendChild(commentAffordance(d,"✎"));
+    }
+    list.appendChild(row);
+  });
+  c.appendChild(list);
+  if(!isTop){ c.style.transform="scale(.96) translateY(10px)"; c.style.opacity=".6"; }
+  else c._step=step;
+  return c;
+}
+function finishGroup(step,todo,stage,flash){
+  const card=[...stage.querySelectorAll(".card")].find(c=>c._step);
+  if(!card) return;
+  card._step=null;   // un doble toque no saltea la tarjeta siguiente
+  if(todo) step.forEach(d=>{ d.tick=true; });
+  step.forEach(d=>{ d.status = d.tick ? "listo" : "producir"; });
+  const dir = step.every(d=>d.tick) ? "listo" : "producir";
+  card.style.transition="transform .28s ease, opacity .28s ease";
+  flyOff(card,dir==="producir"?1:-1);
+  advance(dir,flash,stage);
+}
+
+function commentAffordance(item,label){
   const wrap=el("div",{cls:"cwrap"});
   noBubble(wrap);
   function paint(){
@@ -1253,7 +1338,7 @@ function commentAffordance(item){
       wrap.appendChild(el("div",{cls:"cchip",onClick:edit},
         el("span",{cls:"ci",text:"✎"}), el("span",{text:item.comment})));
     } else {
-      wrap.appendChild(el("button",{cls:"cbtn",text:"＋ Comentario",onClick:edit}));
+      wrap.appendChild(el("button",{cls:"cbtn",text:label||"＋ Comentario","aria-label":"Comentario",onClick:edit}));
     }
   }
   function edit(e){
@@ -1317,7 +1402,9 @@ function flyOff(card,sign){
 }
 function finish(item,dir,flash,stage){
   item.status=dir;
-  hist.push(item.id);
+  advance(dir,flash,stage);
+}
+function advance(dir,flash,stage){
   if(dir==="listo"){
     buzz(18); burst(stage);
     flash.style.transition="none"; flash.style.opacity=".32";
@@ -1325,15 +1412,14 @@ function finish(item,dir,flash,stage){
   } else { buzz([12,40,12]); }
   pos++;
   setTimeout(async ()=>{
-    if(pos>=DECK.length){ await publishList(); state="done"; }
+    if(pos>=STEPS.length){ await publishList(); state="done"; }
     render();
   }, 200);
 }
 function goBack(){
-  if(pos<=0 || !hist.length) return;
-  const id=hist.pop();
-  const it=DECK.find(d=>d.id===id); if(it) it.status=null;
-  pos=Math.max(0,pos-1);
+  if(pos<=0) return;
+  pos--;
+  STEPS[pos].forEach(d=>{ d.status=null; });   // en un grupo se conserva lo tachado
   render();
 }
 
