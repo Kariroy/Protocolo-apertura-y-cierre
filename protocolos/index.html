@@ -871,11 +871,9 @@ function homeEstado(k){
   if(d.terminado) return { txt:"Terminado" + (d.hora ? " " + d.hora : ""), ok:true };
   var mios = misRoles(rolesDe(d.items));
   if(mios.length && mios.every(function(r){ return rolOk(r, d.items, d.ok); })){
-    var faltan = rolesDe(d.items).filter(function(r){ return !rolOk(r, d.items, d.ok); }).map(rolNombre);
-    return { txt:"Tu parte ✓" + (faltan.length ? " · falta " + rtJoin(faltan) : ""), ok:true };
+    return { txt:"", ok:true };
   }
-  var its = d.items.filter(function(it){ return YO.indexOf(it.rol||ROL_DEF) >= 0; });
-  return { txt:"Tu parte: " + its.filter(function(it){ return it.done; }).length + " de " + its.length, ok:false };
+  return { txt:"", ok:false };
 }
 /* ok = el chequeo de hoy está hecho (ya se eligió qué producir) · completa = además, todo lo de la lista quedó marcado (hecho o no hecho) */
 function miseEstado(){
@@ -1996,7 +1994,7 @@ function rtEsEncargado(){ return YO.indexOf("encargado") >= 0; }
 /* tarjeta de un paso del día: la misma para Apertura, Mise, Tareas y Cierre (CSS .pasos iguala el alto) */
 function pasoCard(card, ok, ic, titulo, estado, extra){
   card.appendChild(el("div", { cls:"ic"+(ok?" ok":"") }, ok ? "✓" : ic));
-  card.appendChild(el("div", { cls:"tx" }, el("div", { cls:"t", text:titulo }), el("div", { cls:"s"+(ok?" ok":""), text:estado }), extra));
+  card.appendChild(el("div", { cls:"tx" }, el("div", { cls:"t", text:titulo }), estado ? el("div", { cls:"s"+(ok?" ok":""), text:estado }) : null, extra));
   card.appendChild(icon("chevron", 22, "var(--accent)"));
   return card;
 }
@@ -2005,7 +2003,7 @@ function rtHomeCard(){
   if(!rs.length && !rtEsEncargado()) return null;
   var hechas = rs.filter(function(r){ return rtIsDone(t, r); }).length;
   var ok = rs.length > 0 && hechas === rs.length;
-  var sub = !rs.length ? "Nada para hoy" : ok ? "Tu parte ✓ · " + hechas + " de " + rs.length : (hechas + " de " + rs.length + " hechas hoy");
+  var sub = !rs.length ? "Nada para hoy" : hechas + " de " + rs.length + " hechas hoy";
   var card = pasoCard(el("button", { cls:"rt-card"+(ok ? " dim" : ""), onClick:openRutinas }), ok, "↻", "Tareas del día", sub);
   if(rs.length) card.insertBefore(el("div", { cls:"pc", text: Math.round(hechas*100/rs.length) + "%" }), card.lastChild);
   return card;
