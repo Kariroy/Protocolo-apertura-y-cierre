@@ -391,7 +391,7 @@
   .pya-t th .fil{flex:none;width:20px;height:20px;border:1px solid var(--line);border-radius:1mm;background:#fff;color:var(--muted);text-align:center;font:400 11px/1 Archivo,sans-serif}
   .pya-t th .fil.on{background:var(--accent);border-color:var(--accent);color:#fff}
   .pya-t .num{text-align:right;font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums}
-  .pya-t td.neg{color:var(--warn);font-weight:700}
+  .pya-t td.neg{color:var(--warn);font-weight:700} .pya-t td[data-k="margenWPc"]{color:var(--ink)}
   .pya-t .fijo{position:sticky;left:0;z-index:1;background:#fff;border-right-color:#d5ccb9;font-weight:600;white-space:normal;min-width:150px;max-width:230px}
   .pya-t th.fijo{z-index:3;background:#efe8da}
   .pya-t .chk{text-align:center} .pya-t .chk input{width:17px;height:17px;margin:0;vertical-align:middle;accent-color:var(--accent)}
@@ -2177,6 +2177,11 @@ async function pyaGuardar(p, cambio){
     if(TAB === "costospya") render();
   }
 }
+// colores del margen % en PedidosYa, los mismos de la planilla: menos de 30 rojo, de 40 naranja oscuro, de 50 naranja, 50 o más amarillo
+function pyaColor(td, k, v){
+  if(k === "margenWPc") td.style.background = v == null ? "" : v < 30 ? "#e06666" : v < 40 ? "#ea9999" : v < 50 ? "#f9cb9c" : "#fff2cc";
+  return td;
+}
 function pyaTxt(c, v){
   if(v == null || v === "") return "";
   if(c.n === "in%") return fmt(v).replace(".", ",") + " %";
@@ -2187,7 +2192,7 @@ function pyaFila(p){
   var x = pyaCuentas(p);
   document.querySelectorAll('[data-pya="' + p.id + '"]').forEach(function(td){
     var c = PYA_COLS.filter(function(q){ return q.k === td.getAttribute("data-k"); })[0], v = c.v(p, x);
-    td.textContent = pyaTxt(c, v); td.classList.toggle("neg", !!c.n && c.k !== "dif" && v < 0);
+    td.textContent = pyaTxt(c, v); td.classList.toggle("neg", !!c.n && c.k !== "dif" && v < 0); pyaColor(td, c.k, v);
   });
 }
 function renderPya(pane){
@@ -2253,7 +2258,7 @@ function pyaProductos(pane){
         });
         tr.appendChild(el("td", { cls:"ed" + (c.k === "coment" ? " com" : "") }, i)); return;
       }
-      tr.appendChild(el("td", { cls:(c.n ? "num" : "") + (c.n && c.k !== "dif" && v < 0 ? " neg" : ""), "data-pya":p.id, "data-k":c.k, text:pyaTxt(c, v) }));
+      tr.appendChild(pyaColor(el("td", { cls:(c.n ? "num" : "") + (c.n && c.k !== "dif" && v < 0 ? " neg" : ""), "data-pya":p.id, "data-k":c.k, text:pyaTxt(c, v) }), c.k, v));
     });
     tb.appendChild(tr);
   });
@@ -2297,7 +2302,7 @@ function pyaComboFila(c){
   var x = pyaComboCuentas(c);
   document.querySelectorAll('[data-combo="' + c.id + '"]').forEach(function(td){
     var q = PYA_COMBO_COLS.filter(function(k){ return k.k === td.getAttribute("data-k"); })[0], v = x[q.k];
-    td.textContent = pyaTxt(q, v); td.classList.toggle("neg", v < 0);
+    td.textContent = pyaTxt(q, v); td.classList.toggle("neg", v < 0); pyaColor(td, q.k, v);
   });
 }
 function pyaCombos(pane){
@@ -2330,7 +2335,7 @@ function pyaCombos(pane){
     lista.appendChild(sel);
     var tr = el("tr", {}, el("td", { cls:"fijo ed" }, nom), lista);
     PYA_COMBO_COLS.forEach(function(q){
-      if(!q.campo){ tr.appendChild(el("td", { cls:"num" + (x[q.k] < 0 ? " neg" : ""), "data-combo":String(c.id), "data-k":q.k, text:pyaTxt(q, x[q.k]) })); return; }
+      if(!q.campo){ tr.appendChild(pyaColor(el("td", { cls:"num" + (x[q.k] < 0 ? " neg" : ""), "data-combo":String(c.id), "data-k":q.k, text:pyaTxt(q, x[q.k]) }), q.k, x[q.k])); return; }
       var i = el("input", { type:"text", cls:"num", inputmode:"decimal", value:pyaTxt(q, x[q.k]), "aria-label":q.t + " de " + c.nombre });
       i.addEventListener("keydown", function(e){ if(e.key === "Enter") i.blur(); });
       i.addEventListener("change", function(){
