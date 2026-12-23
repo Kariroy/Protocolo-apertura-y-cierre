@@ -253,23 +253,28 @@
   /* chequeo: lista con secciones */
   .chequeo .head{ padding:calc(env(safe-area-inset-top) + 22px) 20px 14px; border-bottom:1mm solid var(--accent); }
   .chequeo .head h2{ margin:0; font:700 22pt/1 Archivo,sans-serif; letter-spacing:-.015em; }
-  .chequeo .list{ padding-top:0; }
-  .qhint{ margin:6px 0 0; font-size:14px; line-height:1.4; color:var(--muted); }
-  .qsec{ margin-bottom:22px; }
-  .qh{ position:sticky; top:0; z-index:2; display:flex; align-items:center; margin:0; padding:13px 0 10px; background:var(--cream); border-bottom:1px solid var(--line); }
-  .qn{ margin-left:auto; flex:none; padding-left:10px; font:700 11px 'IBM Plex Mono',monospace; color:var(--amber); }
-  .qgrp.con{ margin:12px 0; padding:0 12px; background:var(--card); border:1px solid var(--line); border-radius:1.5mm; }
-  .qg{ margin:0; padding:12px 0 8px; font:700 16px/1.2 Archivo,sans-serif; border-bottom:1px solid var(--line); }
-  .qi{ display:flex; align-items:center; gap:12px; padding:11px 0; border-bottom:1px solid var(--line); }
-  .qgrp.con .qi:last-child{ border-bottom:none; }
-  .qmain{ flex:1; min-width:0; }
-  .qt{ font:500 17px/1.25 Archivo,sans-serif; }
-  .qd{ margin-top:2px; font-size:13.5px; line-height:1.3; color:var(--muted); }
-  .qi.on .qt{ font-weight:700; }
-  .qb{ flex:none; min-width:104px; min-height:44px; padding:0 10px; border:1.5px solid #d9c3b0; border-radius:1.5mm; background:var(--card); color:var(--amber); font:700 13px 'IBM Plex Mono',monospace; cursor:pointer; }
-  .qi.on .qb{ background:var(--amber); border-color:var(--amber); color:#fff; }
-  .qi .cwrap{ margin-top:8px; }
-  .qi .cbtn,.qi .cchip{ padding:7px 11px; font-size:13px; }
+  .chequeo .list{ padding:0; }
+  .qtit{ display:flex; align-items:baseline; justify-content:space-between; gap:12px; }
+  .qcnt{ font:700 13px 'IBM Plex Mono',monospace; color:var(--muted); white-space:nowrap; }
+  .qr{ display:grid; grid-template-columns:minmax(0,1fr) 68px 68px; border-bottom:1px solid #d5ccb9; background:var(--card); }
+  .qr > * + *{ border-left:1px solid #d5ccb9; }
+  .qi{ position:relative; padding:11px 36px 11px 16px; font:500 16px/1.25 Archivo,sans-serif; display:flex; flex-direction:column; justify-content:center; min-width:0; }
+  .qr.sub .qi{ padding-left:36px; }
+  .qr.qg{ grid-template-columns:1fr; }
+  .qr.qg .qi{ font-weight:700; }
+  .qr.qh{ position:sticky; top:0; z-index:2; background:#efe8da; border-bottom:1px solid #b9b0a2; }
+  .qr.qh .qi{ font-weight:700; font-size:14px; }
+  .qr.qh .qc{ display:grid; place-items:center; font:700 10px 'IBM Plex Mono',monospace; text-transform:uppercase; color:var(--muted); }
+  button.qc{ min-height:48px; padding:0; border:0; border-left:1px solid #d5ccb9; border-radius:0; background:transparent; color:#c4baa7; font:700 17px 'IBM Plex Mono',monospace; cursor:pointer; }
+  button.qc.listo.on{ background:var(--green); color:#fff; }
+  button.qc.producir.on{ background:var(--amber); color:#fff; }
+  .qr.falta{ background:#fbeae0; box-shadow:inset 1mm 0 0 var(--amber); }
+  .qd{ margin-top:2px; font-size:13px; line-height:1.3; font-weight:400; color:var(--muted); }
+  .qi .cwrap{ margin-top:4px; }
+  .qi .cbtn,.qi .cchip{ padding:4px 0; border:0; background:none; font-size:13px; }
+  .qi .cbtn{ position:absolute; right:0; top:0; bottom:0; width:36px; padding:0; font-size:17px; color:var(--amber); }   /* no cambia el alto de la fila */
+  .qi .cinput{ border-radius:0; padding:8px; }
+  .chequeo .btn.falta{ background:var(--card); color:var(--muted); border:1px solid #b9b0a2; }
 
   /* lista a producir */
   .done .head{ border-bottom:1mm solid var(--accent); }
@@ -448,14 +453,14 @@ function setDeck(deck){ DECK = deck; loadDraft(); rebuildColors(); }
 const DRAFT_KEY = "mise:borrador";
 function itemKey(d){ return JSON.stringify([d.cat||"", d.txt||""]); }
 function saveDraft(){
-  const m={}; DECK.forEach(d=>{ if(d.status==="producir") m[itemKey(d)] = d.comment||""; });
+  const m={}; DECK.forEach(d=>{ if(d.status) m[itemKey(d)] = [d.status, d.comment||""]; });
   try{ localStorage.setItem(DRAFT_KEY, JSON.stringify({ dia:hoyISO(), m })); }catch(e){}
 }
 function loadDraft(){
   try{
     const v=JSON.parse(localStorage.getItem(DRAFT_KEY));
     if(!v || v.dia!==hoyISO()) return;
-    DECK.forEach(d=>{ const k=itemKey(d); if(k in v.m){ d.status="producir"; d.comment=v.m[k]||null; } });
+    DECK.forEach(d=>{ const k=itemKey(d); if(Array.isArray(v.m[k])){ d.status=v.m[k][0]; d.comment=v.m[k][1]||null; } });
   }catch(e){}
 }
 function clearDraft(){ try{ localStorage.removeItem(DRAFT_KEY); }catch(e){} }
@@ -1198,58 +1203,59 @@ function openSelect(col, idx, anchor){
   popoverAt(anchor, inner);
 }
 
-/* ---------- CHEQUEO: lista para recorrer, con secciones; "Producir" en lo que haga falta, el resto queda como listo ---------- */
+/* ---------- CHEQUEO: tabla Ítem · Listo · Producir. Hay que responder todos los ítems para poder terminar ---------- */
 function chequeo(w){
   w.className="wrap chequeo";
-  const go=el("button",{cls:"btn"});
-  const secs=[];
+  const go=el("button",{cls:"btn"}), cnt=el("span",{cls:"qcnt"});
+  const rows=[];
   const paint=()=>{
-    const n=DECK.filter(d=>d.status==="producir").length;
-    go.textContent = n ? "Terminar · "+n+" a producir" : "Terminar · está todo listo";
-    secs.forEach(x=>{ const k=x.items.filter(d=>d.status==="producir").length; x.cnt.textContent = k ? k+" a producir" : ""; });
+    const f=DECK.filter(d=>!d.status).length;
+    cnt.textContent=`${DECK.length-f} / ${DECK.length}`;
+    go.textContent = f ? "Faltan "+f : "Terminar";
+    go.classList.toggle("falta",f>0);
   };
-  const list=el("div",{cls:"list"});
+  const list=el("div",{cls:"list"}), tabla=el("div",{cls:"qt",role:"table"});
   const cats=[];
   DECK.forEach(d=>{ let c=cats.find(x=>x.cat===d.cat); if(!c) cats.push(c={cat:d.cat,grupos:[]});
     const g=(d.ctx||"").trim(); let x = g && c.grupos.find(y=>y.g.toLowerCase()===g.toLowerCase());
     if(!x) c.grupos.push(x={g,items:[]}); x.items.push(d); });
   cats.forEach(c=>{
-    const cnt=el("span",{cls:"qn"});
-    const sec=el("section",{cls:"qsec"}, el("h2",{cls:"qh"}, el("span",{cls:"cdot"}), el("span",{cls:"cname",text:c.cat}), cnt));
-    sec.style.setProperty("--cat", catColor(c.cat));
-    secs.push({ cnt, items:c.grupos.flatMap(x=>x.items) });
+    const sec=el("section",{cls:"qsec"}, el("div",{cls:"qr qh"}, el("div",{cls:"qi",text:c.cat}), el("div",{cls:"qc",text:"Listo"}), el("div",{cls:"qc",text:"Producir"})));
     c.grupos.forEach(x=>{
-      const box=el("div",{cls:"qgrp"+(x.g?" con":"")}, x.g ? el("h3",{cls:"qg",text:x.g}) : null);
-      x.items.forEach(d=>box.appendChild(chkRow(d,paint)));
-      sec.appendChild(box);
+      if(x.g) sec.appendChild(el("div",{cls:"qr qg"}, el("div",{cls:"qi",text:x.g})));
+      x.items.forEach(d=>{ const n=chkRow(d,!!x.g,paint); rows.push({d,n}); sec.appendChild(n); });
     });
-    list.appendChild(sec);
+    tabla.appendChild(sec);
   });
-  go.addEventListener("click",()=>{
-    const fin=async ()=>{ go.disabled=true; go.textContent="Guardando…"; await publishList(); clearDraft(); state="done"; render(); };
-    if(DECK.some(d=>d.status==="producir")) fin();
-    else confirmDialog("No marcaste nada para producir. ¿Está todo listo?", fin, "Sí, está todo");
+  list.appendChild(tabla);
+  go.addEventListener("click",async ()=>{
+    const falta=rows.filter(x=>!x.d.status);
+    if(falta.length){   // no deja terminar: marca los que faltan y va al primero
+      falta.forEach(x=>x.n.classList.add("falta"));
+      falta[0].n.scrollIntoView({block:"center",behavior:"smooth"}); buzz([12,40,12]);
+      return;
+    }
+    go.disabled=true; go.textContent="Guardando…";
+    await publishList(); clearDraft(); state="done"; render();
   });
   paint();
-  w.append(
-    el("div",{cls:"head"}, homeBar(), el("h2",{text:"Mise and Please"}),
-      el("p",{cls:"qhint",text:"Tocá Producir en lo que haga falta. Lo que no toques queda como listo."})),
-    list, el("div",{cls:"foot"}, go));
+  w.append(el("div",{cls:"head"}, homeBar(), el("div",{cls:"qtit"}, el("h2",{text:"Mise and Please"}), cnt)), list, el("div",{cls:"foot"}, go));
 }
-function chkRow(d,onChange){
-  const btn=el("button",{cls:"qb",type:"button"});
-  const main=el("div",{cls:"qmain"}, el("div",{cls:"qt",text:d.txt}), d.desc ? el("div",{cls:"qd",text:d.desc}) : null);
-  const row=el("div",{cls:"qi"}, main, btn);
+function chkRow(d,sub,onChange){
+  const main=el("div",{cls:"qi"}, el("div",{text:d.txt}), d.desc ? el("div",{cls:"qd",text:d.desc}) : null);
+  const bt=(st,txt,nom)=>el("button",{cls:"qc "+st,type:"button",text:txt,"aria-label":nom+": "+d.txt,onClick:()=>{
+    d.status = d.status===st ? null : st;
+    if(d.status!=="producir") d.comment=null;
+    if(d.status) buzz(12);
+    row.classList.remove("falta"); paint(); onChange(); saveDraft();
+  }});
+  const bl=bt("listo","✓","Listo"), bp=bt("producir","P","Producir");
+  const row=el("div",{cls:"qr"+(sub?" sub":"")}, main, bl, bp);
   const paint=()=>{
-    const on=d.status==="producir";
-    row.classList.toggle("on",on);
-    btn.textContent = on ? "✓ Producir" : "Producir";
-    btn.setAttribute("aria-pressed",String(on));
-    btn.setAttribute("aria-label","Producir "+d.txt);
+    [[bl,"listo"],[bp,"producir"]].forEach(([b,st])=>{ const on=d.status===st; b.classList.toggle("on",on); b.setAttribute("aria-pressed",String(on)); });
     const c=main.querySelector(".cwrap");
-    if(on && !c) main.appendChild(commentAffordance(d)); else if(!on && c) c.remove();
+    if(d.status==="producir"){ if(!c) main.appendChild(commentAffordance(d)); } else if(c) c.remove();
   };
-  btn.addEventListener("click",()=>{ d.status = d.status==="producir" ? null : "producir"; if(d.status) buzz(12); else d.comment=null; paint(); onChange(); saveDraft(); });
   paint();
   return row;
 }
@@ -1263,7 +1269,7 @@ function commentAffordance(item){
       wrap.appendChild(el("div",{cls:"cchip",onClick:edit},
         el("span",{cls:"ci",text:"✎"}), el("span",{text:item.comment})));
     } else {
-      wrap.appendChild(el("button",{cls:"cbtn",text:"＋ Comentario",onClick:edit}));
+      wrap.appendChild(el("button",{cls:"cbtn",text:"✎","aria-label":"Agregar nota",onClick:edit}));
     }
   }
   function edit(e){
