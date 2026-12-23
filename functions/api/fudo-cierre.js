@@ -9,7 +9,7 @@ const SUPABASE_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFz
 const API = "https://api.fu.do/v1alpha1";
 const PAGE = 500;
 
-function json(obj, status = 200) {
+export function json(obj, status = 200) {
   return new Response(JSON.stringify(obj), {
     status,
     headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
@@ -17,7 +17,7 @@ function json(obj, status = 200) {
 }
 
 // rol de quien llama, según la base (null = sin acceso)
-async function rolDe(request) {
+export async function rolDe(request) {
   const auth = request.headers.get("Authorization") || "";
   if (!/^Bearer .+/.test(auth)) return null;
   const r = await fetch(SUPABASE_URL + "/rest/v1/rpc/mi_acceso", {
@@ -28,7 +28,7 @@ async function rolDe(request) {
   return r.ok ? r.json() : null;
 }
 
-async function token(env) {
+export async function token(env) {
   const r = await fetch("https://auth.fu.do/api", {
     method: "POST",
     headers: { Accept: "application/json", "Content-Type": "application/json" },
@@ -41,7 +41,7 @@ async function token(env) {
 }
 
 // Pide todas las páginas de una colección (Fudo: page[size] máx. 500, termina cuando viene una página incompleta)
-async function todas(tk, ruta, params) {
+export async function todas(tk, ruta, params) {
   const out = { data: [], included: [] };
   for (let n = 1; n <= 200; n++) {
     const q = new URLSearchParams(params);

@@ -289,6 +289,18 @@ create table public.cierres_mes (
   constraint cierres_mes_mes_key unique (mes)
 );
 
+-- 032: Costos PedidosYa (Administración). Una fila por producto de Fudo (fudo_id): disponible, precio y descuento (%) en PedidosYa.
+-- Nombre, precio del local y costo salen de Fudo; los márgenes los calcula la app. RLS: solo administracion.
+create table public.pdy_productos (
+  fudo_id bigint not null,
+  disponible boolean not null default false,
+  precio numeric check (precio > 0),
+  descuento numeric check (descuento > 0 and descuento < 100),
+  comentario text,
+  updated_at timestamp with time zone not null default now(),
+  constraint pdy_productos_pkey primary key (fudo_id)
+);
+
 
 -- ============ Tabla de prueba (ninguna app la usa; se puede borrar) ============
 

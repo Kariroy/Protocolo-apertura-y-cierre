@@ -379,6 +379,25 @@
   .menu-card .mt{font:700 16pt/1.1 Archivo,sans-serif}
   .menu-card .md{font-size:10pt;line-height:1.4;color:var(--muted)}
   .menu-card .mg{font:700 8pt/1 'IBM Plex Mono',monospace;letter-spacing:.05em;text-transform:uppercase;color:var(--accent);margin-top:1mm}
+  /* Costos PedidosYa: planilla */
+  .pya-w{overflow:auto;max-height:calc(100dvh - 190px);border:1px solid #d5ccb9;background:#fff}
+  .pya-t{border-collapse:separate;border-spacing:0;font-size:9pt;width:100%}
+  .pya-t th,.pya-t td{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:1.4mm 1.8mm;white-space:nowrap;text-align:left}
+  .pya-t th{position:sticky;top:0;z-index:2;background:#efe8da;border-bottom-color:#d5ccb9;padding:1.4mm;vertical-align:middle}
+  .pya-t th.pya{background:#e3eaf5}
+  .pya-t th > div{display:flex;align-items:center;justify-content:space-between;gap:1mm}
+  .pya-t th button{border:0;background:none;padding:0;color:#3a352d;cursor:pointer;font:700 7.5pt/1.25 'IBM Plex Mono',monospace;text-transform:uppercase;text-align:left;white-space:normal}
+  .pya-t th .fil{flex:none;width:20px;height:20px;border:1px solid var(--line);border-radius:1mm;background:#fff;color:var(--muted);text-align:center;font:400 11px/1 Archivo,sans-serif}
+  .pya-t th .fil.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .pya-t .num{text-align:right;font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums}
+  .pya-t td.neg{color:var(--warn);font-weight:700}
+  .pya-t .fijo{position:sticky;left:0;z-index:1;background:#fff;border-right-color:#d5ccb9;font-weight:600;white-space:normal;min-width:150px;max-width:230px}
+  .pya-t th.fijo{z-index:3;background:#efe8da}
+  .pya-t .chk{text-align:center} .pya-t .chk input{width:17px;height:17px;margin:0;vertical-align:middle;accent-color:var(--accent)}
+  .pya-t td.ed{padding:0;background:#f7f9fd} .pya-t td.ed input{display:block;width:100%;min-width:92px;height:32px;border:0;background:none;padding:0 1.8mm;color:var(--ink);font-size:9pt}
+  .pya-t td.ed input:not(.num){font-family:Archivo,sans-serif} .pya-t td.com input{min-width:200px}
+  .pya-t td.ed input:focus{outline:2px solid var(--accent);outline-offset:-2px;background:#fff}
+  @media (max-width:480px){ .pya-t .fijo{min-width:112px;max-width:112px} .pya-t td.ed input{font-size:16px;height:38px} }
   /* arqueo en bloques + totales para copiar + registro en tabla */
   .arq-b{background:var(--card,#fff);border:1px solid #d5ccb9;margin-bottom:5mm;padding:3mm 3.6mm}
   .arq-b > h2{margin:-3mm -3.6mm 2mm;padding:2.6mm 3.6mm;background:#efe8da;border-bottom:1px solid #d5ccb9;font:700 12pt/1.1 Archivo,sans-serif}
@@ -611,7 +630,7 @@ function toast(msg){ var t = $("toast"); t.textContent = msg; t.classList.add("s
    Inicio con dos apartados separados (como Stock y Pedidos): Balance y Arqueo de caja.
    El apartado va en el # de la dirección, así el "atrás" del celular vuelve al inicio. */
 var TAB = "menu";
-var SECCIONES = { balance:"Balance", arqueo:"Arqueo de caja", cierre:"Cierre de mes" };
+var SECCIONES = { balance:"Balance", arqueo:"Arqueo de caja", cierre:"Cierre de mes", costospya:"Costos PedidosYa" };
 var DATA = { balance:null };
 var ERR = { balance:null };
 function openPanel(){ $("view-panel").hidden = false; loadAll(); }
@@ -657,7 +676,8 @@ function renderMenu(pane){
   var g = el("div", { cls:"menu-grid" });
   [["balance", "Balance", "Proyección, balance semanal y gastos fijos"],
    ["arqueo", "Arqueo de caja", "Contar billetes, tarjetas y registrar la propina de cada cierre"],
-   ["cierre", "Cierre de mes", "Ventas, gastos por categoría y resultado de cada mes"]].forEach(function(m){
+   ["cierre", "Cierre de mes", "Ventas, gastos por categoría y resultado de cada mes"],
+   ["costospya", "Costos PedidosYa", "Precio, costo y margen de cada producto en el local y en PedidosYa"]].forEach(function(m){
     g.appendChild(el("button", { cls:"menu-card", type:"button", onClick:function(){ irA(m[0]); } },
       el("span", { cls:"mt", text:m[1] }), el("span", { cls:"md", text:m[2] }), el("span", { cls:"mg", text:"Entrar →" })));
   });
@@ -666,11 +686,12 @@ function renderMenu(pane){
 function render(){
   var pane = $("pane"); pane.innerHTML = "";
   $("bar").hidden = TAB === "menu";
-  document.body.classList.toggle("cie-ancho", TAB === "cierre");
+  document.body.classList.toggle("cie-ancho", TAB === "cierre" || TAB === "costospya");
   $("sec-title").textContent = TAB === "menu" ? "" : SECCIONES[TAB];
   if(TAB === "menu"){ renderMenu(pane); return; }
   if(TAB === "arqueo"){ renderArqueo(pane); return; }
   if(TAB === "cierre"){ renderCierre(pane); return; }
+  if(TAB === "costospya"){ renderPya(pane); return; }
   if(ERR.balance === "sin-tabla"){ renderBalanceSinTabla(pane); return; }
   if(ERR.balance){
     pane.appendChild(el("div", { cls:"aviso" }, el("b", { text:"No se pudieron cargar los datos. " }),
@@ -2003,20 +2024,24 @@ function arqHist(lista){
 }
 function arqCerrarFiltro(){ document.querySelectorAll(".fscrim,.fpop").forEach(function(n){ n.remove(); }); }
 function arqFiltroFecha(e){
-  var ancla = e.currentTarget.getBoundingClientRect();
   var vals = (ARQ.lista || []).map(function(a){ return String(a.fecha).slice(0,10); }).filter(function(f, i, a){ return a.indexOf(f) === i; }).sort().reverse();
-  var temp = new Set(ARQ.filtro ? Array.from(ARQ.filtro) : vals);
-  var busca = el("input", { type:"text", placeholder:"Buscar…", "aria-label":"Buscar fecha" }), caja = el("div", { cls:"plist" });
+  filtroPop(e.currentTarget, "fecha", vals, arqDia, ARQ.filtro, function(f){ ARQ.filtro = f; });
+}
+/* ventanita de filtro de una columna: actual = Set con lo elegido (null = todo); poner(Set o null) guarda y se redibuja */
+function filtroPop(boton, nombre, vals, txt, actual, poner){
+  var ancla = boton.getBoundingClientRect();
+  var temp = new Set(actual ? Array.from(actual) : vals);
+  var busca = el("input", { type:"text", placeholder:"Buscar…", "aria-label":"Buscar " + nombre }), caja = el("div", { cls:"plist" });
   function pintar(){
     caja.innerHTML = ""; var q = busca.value.trim().toLowerCase();
-    vals.filter(function(v){ return arqDia(v).toLowerCase().indexOf(q) >= 0; }).forEach(function(v){
+    vals.filter(function(v){ return txt(v).toLowerCase().indexOf(q) >= 0; }).forEach(function(v){
       var cb = el("input", { type:"checkbox" }); cb.checked = temp.has(v);
       cb.addEventListener("change", function(){ if(cb.checked) temp.add(v); else temp.delete(v); });
-      caja.appendChild(el("label", { cls:"pitem" }, cb, el("span", { text:arqDia(v) })));
+      caja.appendChild(el("label", { cls:"pitem" }, cb, el("span", { text:txt(v) })));
     });
   }
   busca.addEventListener("input", pintar); pintar();
-  var pop = el("div", { cls:"fpop", role:"dialog", "aria-label":"Filtrar por fecha" },
+  var pop = el("div", { cls:"fpop", role:"dialog", "aria-label":"Filtrar por " + nombre },
     el("div", { cls:"psearch" }, busca),
     el("div", { cls:"pact" },
       el("button", { type:"button", text:"Seleccionar todo", onClick:function(){ vals.forEach(function(v){ temp.add(v); }); pintar(); } }),
@@ -2024,7 +2049,7 @@ function arqFiltroFecha(e){
     caja,
     el("div", { cls:"pfoot" },
       el("button", { type:"button", text:"Cancelar", onClick:arqCerrarFiltro }),
-      el("button", { type:"button", cls:"ok", text:"Aceptar", onClick:function(){ ARQ.filtro = temp.size === vals.length ? null : temp; arqCerrarFiltro(); render(); } })));
+      el("button", { type:"button", cls:"ok", text:"Aceptar", onClick:function(){ poner(vals.every(function(v){ return temp.has(v); }) ? null : temp); arqCerrarFiltro(); render(); } })));
   document.body.appendChild(el("div", { cls:"fscrim", onClick:arqCerrarFiltro }));
   document.body.appendChild(pop);
   var alto = pop.offsetHeight, y = ancla.bottom + 4;
@@ -2065,6 +2090,158 @@ function arqTabla(lista, nunca){
   return wrap;
 }
 
+/* ============ Costos PedidosYa ============
+   La planilla "Rentabilidad de pedidos ya", hoja Montevideo. Producto, precio y costo salen de Fudo (/api/fudo-productos);
+   precio en PedidosYa, descuento, si está disponible y el comentario se cargan acá: tabla pdy_productos (migración 032), una fila por producto (fudo_id).
+   Se guarda solo al salir de cada celda. Las cuentas son las de la planilla y no se guardan. */
+var PYA_COMISION = 35;
+var PYA = { prods:null, err:null, datos:{}, cargando:false, at:0, filtros:{}, orden:null };
+function pyaCuentas(p){
+  var d = PYA.datos[p.id] || {}, w = d.precio == null ? null : montoDe(d.precio), c = p.costo, g = p.precio, x = {};
+  x.margen = g == null || c == null ? null : g - c;
+  x.margenPc = x.margen == null || !g ? null : x.margen / g * 100;
+  x.disp = !!d.disponible; x.w = w; x.coment = d.comentario || "";
+  x.desc = montoDe(d.descuento) || null;                       // descuento de la promo, en %
+  x.fin = w == null ? null : w * (1 - (x.desc || 0) / 100);    // lo que paga el cliente: comisión y margen salen de acá
+  x.com = w == null ? null : x.fin * PYA_COMISION / 100;
+  x.costoTot = w == null || c == null ? null : c + x.com;
+  x.margenW = x.costoTot == null ? null : x.fin - x.costoTot;
+  x.margenWPc = x.margenW == null || !x.fin ? null : x.margenW / x.fin * 100;
+  x.dif = x.margenW == null || x.margen == null ? null : x.margenW - x.margen;
+  x.compara = w == null || g == null ? "" : w > g ? "Más caro en PedidosYa" : w < g ? "Más caro en el local" : "Igual";
+  return x;
+}
+// k, título, tipo ($ | % | t = texto | si | in$ | intxt), valor
+var PYA_COLS = [
+  { k:"cat", t:"Categoría", f:true, v:function(p){ return p.categoria; } },
+  { k:"sub", t:"Subcategoría", f:true, v:function(p){ return p.subcategoria; } },
+  { k:"precio", t:"Precio", n:"$", v:function(p){ return p.precio; } },
+  { k:"costo", t:"Costo", n:"$", v:function(p){ return p.costo; } },
+  { k:"margen", t:"Margen", n:"$", v:function(p, x){ return x.margen; } },
+  { k:"margenPc", t:"Margen %", n:"%", v:function(p, x){ return x.margenPc; } },
+  { k:"disp", t:"En PedidosYa", f:true, pya:true, v:function(p, x){ return x.disp ? "Sí" : "No"; } },
+  { k:"w", t:"Precio PedidosYa", n:"in", pya:true, v:function(p, x){ return x.w; } },
+  { k:"desc", t:"Descuento %", n:"in%", pya:true, v:function(p, x){ return x.desc; } },
+  { k:"fin", t:"Precio con descuento", n:"$", pya:true, v:function(p, x){ return x.desc ? x.fin : null; } },
+  { k:"com", t:"Comisión " + PYA_COMISION + " %", n:"$", pya:true, v:function(p, x){ return x.com; } },
+  { k:"costoTot", t:"Costo + comisión", n:"$", pya:true, v:function(p, x){ return x.costoTot; } },
+  { k:"margenW", t:"Margen PedidosYa", n:"$", pya:true, v:function(p, x){ return x.margenW; } },
+  { k:"margenWPc", t:"Margen % PedidosYa", n:"%", pya:true, v:function(p, x){ return x.margenWPc; } },
+  { k:"dif", t:"Diferencia con el local", n:"$", pya:true, v:function(p, x){ return x.dif; } },
+  { k:"compara", t:"Precio vs. local", f:true, pya:true, v:function(p, x){ return x.compara; } },
+  { k:"coment", t:"Comentario", pya:true, v:function(p, x){ return x.coment; } }
+];
+var PYA_NOMBRE = { k:"nombre", t:"Producto", v:function(p){ return p.nombre; } };
+async function loadPya(){
+  if(PYA.cargando) return;
+  PYA.cargando = true;
+  try{
+    var r = await Promise.all([
+      fetch("../api/fudo-productos", { headers:{ Authorization:"Bearer " + (await ACCESO.token()) } }).then(async function(res){
+        var j = {}; try{ j = await res.json(); }catch(e){}
+        if(!res.ok || !j.productos) throw new Error(j.error || ("error " + res.status));
+        return j.productos;
+      }),
+      fluReq("GET", "pdy_productos", "select=fudo_id,disponible,precio,descuento,comentario")
+    ]);
+    PYA.prods = r[0]; PYA.datos = {}; r[1].forEach(function(d){ PYA.datos[d.fudo_id] = d; }); PYA.err = null; PYA.at = Date.now();
+  }catch(e){ if(!PYA.prods) PYA.err = e.sinTabla ? "sin-tabla" : e.message; PYA.at = Date.now(); }
+  PYA.cargando = false;
+  var a = document.activeElement;
+  if(TAB === "costospya" && !(a && $("pane").contains(a) && a.tagName === "INPUT")) render();
+}
+async function pyaGuardar(p, cambio){
+  var antes = PYA.datos[p.id] || { fudo_id:p.id, disponible:false, precio:null, descuento:null, comentario:null };
+  PYA.datos[p.id] = Object.assign({}, antes, cambio);
+  pyaFila(p);
+  try{
+    var h = await ACCESO.cab(); h["Content-Type"] = "application/json"; h.Prefer = "resolution=merge-duplicates,return=minimal";
+    var res = await fetch(SUPABASE_URL + "/rest/v1/pdy_productos?on_conflict=fudo_id", { method:"POST", headers:h,
+      body:JSON.stringify(Object.assign({ fudo_id:p.id, updated_at:new Date().toISOString() }, cambio)) });
+    if(!res.ok) throw new Error("error " + res.status);
+    toast("Guardado");
+  }catch(e){
+    Object.keys(cambio).forEach(function(k){ PYA.datos[p.id][k] = antes[k]; });
+    toast("No se pudo guardar " + p.nombre);
+    if(TAB === "costospya") render();
+  }
+}
+function pyaTxt(c, v){
+  if(v == null || v === "") return "";
+  if(c.n === "in%") return fmt(v).replace(".", ",") + " %";
+  return c.n === "%" ? ciePct(v) : c.n ? montoTexto(v) : v;
+}
+// refresca las cuentas de una fila sin redibujar la tabla (no se pierde el lugar)
+function pyaFila(p){
+  var x = pyaCuentas(p);
+  document.querySelectorAll('[data-pya="' + p.id + '"]').forEach(function(td){
+    var c = PYA_COLS.filter(function(q){ return q.k === td.getAttribute("data-k"); })[0], v = c.v(p, x);
+    td.textContent = pyaTxt(c, v); td.classList.toggle("neg", !!c.n && c.k !== "dif" && v < 0);
+  });
+}
+function renderPya(pane){
+  if(!PYA.cargando && Date.now() - PYA.at > (PYA.err ? 15000 : 300000)) loadPya();
+  if(PYA.err === "sin-tabla"){ pane.appendChild(el("div", { cls:"aviso" }, el("b", { text:"Falta crear la tabla de PedidosYa. " }),
+    "Hay que correr una vez supabase/032_pdy_productos.sql en Supabase → SQL Editor y volver a entrar.")); return; }
+  if(PYA.err){ pane.appendChild(el("div", { cls:"aviso" }, el("b", { text:"No se pudieron traer los productos de Fudo. " }), "(" + PYA.err + ") ",
+    el("button", { cls:"btn ghost", type:"button", text:"Reintentar", onClick:function(){ PYA.err = null; loadPya(); render(); } }))); return; }
+  if(!PYA.prods){ pane.appendChild(el("div", { cls:"empty", text:"Cargando…" })); return; }
+
+  var filas = PYA.prods.map(function(p){ return { p:p, x:pyaCuentas(p) }; }), cols = [PYA_NOMBRE].concat(PYA_COLS);
+  var ver = filas.filter(function(f){ return PYA_COLS.every(function(c){ var s = PYA.filtros[c.k]; return !s || s.has(c.v(f.p, f.x) || ""); }); });
+  var o = PYA.orden, oc = o && cols.filter(function(c){ return c.k === o.k; })[0];
+  function txt(a, b){ return String(a || "").localeCompare(String(b || ""), "es"); }
+  ver.sort(function(a, b){
+    if(oc){
+      var va = oc.v(a.p, a.x), vb = oc.v(b.p, b.x);
+      if(oc.n){ if(va == null || vb == null){ if(va !== vb && (va == null) !== (vb == null)) return va == null ? 1 : -1; } else if(va !== vb) return (va - vb) * o.s; }
+      else { var t = txt(va, vb); if(t) return t * o.s; }
+    }
+    return txt(a.p.categoria, b.p.categoria) || txt(a.p.subcategoria, b.p.subcategoria) || txt(a.p.nombre, b.p.nombre);
+  });
+
+  var h = el("tr");
+  cols.forEach(function(c){
+    var on = o && o.k === c.k;
+    var th = el("th", { cls:(c.pya ? "pya" : "") + (c.k === "nombre" ? " fijo" : "") }, el("div", {},
+      el("button", { type:"button", cls:"ord", title:"Ordenar", text:c.t + (on ? (o.s > 0 ? " ↑" : " ↓") : ""), onClick:function(){
+        PYA.orden = !on ? { k:c.k, s:c.n ? -1 : 1 } : o.s === (c.n ? -1 : 1) ? { k:c.k, s:-o.s } : null; pyaRedibujar(); } }),
+      c.f ? el("button", { type:"button", cls:"fil" + (PYA.filtros[c.k] ? " on" : ""), text:"▾", "aria-label":"Filtrar " + c.t, onClick:function(e){
+        var vals = filas.map(function(f){ return c.v(f.p, f.x) || ""; }).filter(function(v, i, a){ return a.indexOf(v) === i; }).sort(txt);
+        filtroPop(e.currentTarget, c.t, vals, function(v){ return v || "(vacío)"; }, PYA.filtros[c.k], function(s){ PYA.filtros[c.k] = s; });
+      } }) : null));
+    h.appendChild(th);
+  });
+  var tb = el("tbody");
+  ver.forEach(function(f){
+    var p = f.p, tr = el("tr", {}, el("td", { cls:"fijo", text:p.nombre }));
+    PYA_COLS.forEach(function(c){
+      var v = c.v(p, f.x), i;
+      if(c.k === "disp"){
+        i = el("input", { type:"checkbox", "aria-label":p.nombre + " en PedidosYa" }); i.checked = f.x.disp;
+        i.addEventListener("change", function(){ pyaGuardar(p, { disponible:i.checked }); });
+        tr.appendChild(el("td", { cls:"chk" }, i)); return;
+      }
+      if(c.k === "w" || c.k === "desc" || c.k === "coment"){
+        i = el("input", { type:"text", cls:c.n ? "num" : "", value:c.n ? pyaTxt(c, v) : v, "aria-label":c.t + " de " + p.nombre });
+        if(c.n) i.setAttribute("inputmode", "decimal");
+        i.addEventListener("keydown", function(e){ if(e.key === "Enter") i.blur(); });
+        i.addEventListener("change", function(){
+          if(c.k === "coment"){ pyaGuardar(p, { comentario:espaciosB(i.value) || null }); return; }
+          var n = Math.round(montoDe(i.value) * 100) / 100; n = n > 0 ? n : null;
+          if(c.k === "desc" && n >= 100){ toast("El descuento va de 0 a 99 %"); i.value = pyaTxt(c, (PYA.datos[p.id] || {}).descuento); return; }
+          i.value = pyaTxt(c, n); pyaGuardar(p, c.k === "desc" ? { descuento:n } : { precio:n });
+        });
+        tr.appendChild(el("td", { cls:"ed" + (c.k === "coment" ? " com" : "") }, i)); return;
+      }
+      tr.appendChild(el("td", { cls:(c.n ? "num" : "") + (c.n && c.k !== "dif" && v < 0 ? " neg" : ""), "data-pya":p.id, "data-k":c.k, text:pyaTxt(c, v) }));
+    });
+    tb.appendChild(tr);
+  });
+  if(!ver.length) tb.appendChild(el("tr", {}, el("td", { colspan:String(cols.length), cls:"empty", text:"Ningún producto coincide con el filtro." })));
+  pane.appendChild(el("div", { cls:"pya-w", id:"pya-w" }, el("table", { cls:"pya-t" }, el("thead", {}, h), tb)));
+}
+function pyaRedibujar(){ var w = $("pya-w"), x = w ? w.scrollLeft : 0; render(); w = $("pya-w"); if(w) w.scrollLeft = x; }
 
 /* ---------- arranque ---------- */
 ACCESO.entrar("administracion", openPanel);
