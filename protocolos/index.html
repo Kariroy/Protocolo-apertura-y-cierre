@@ -1253,6 +1253,7 @@ function render(){
   var prevList = app.querySelector(".list"); var listY = prevList ? prevList.scrollTop : 0;
   var prevTbl = app.querySelector(".tbl-wrap"); var tblY = prevTbl ? prevTbl.scrollTop : 0;
   var prevHist = app.querySelector(".hist"); var histY = prevHist ? prevHist.scrollTop : 0;
+  var prevDia = app.querySelector(".rlist"), diaY = prevDia ? prevDia.scrollTop : 0, diaK = prevDia ? prevDia.getAttribute("data-k") : null;
   var prevScreen = _renderedScreen;
   app.innerHTML = "";
   document.body.style.overflow = "hidden";
@@ -1275,6 +1276,7 @@ function render(){
     var l = app.querySelector(".list"); if(l) l.scrollTop = listY;
     var t = app.querySelector(".tbl-wrap"); if(t) t.scrollTop = tblY;
     var hh = app.querySelector(".hist"); if(hh) hh.scrollTop = histY;
+    var rl = app.querySelector(".rlist"); if(rl && rl.getAttribute("data-k") === diaK) rl.scrollTop = diaY;   // al marcar una tarea, quedarse donde estaba
   }
 }
 
@@ -2399,7 +2401,7 @@ function renderRutinas(wrap){
   wrap.querySelector(".rt-ring").style.setProperty("--p", p || 0);
 
   /* una tabla por rol (plegable si hay más de uno) y adentro por secciones: lo que salió de la mise y las fijas, juntas */
-  var list = el("div", { cls:"rlist" });
+  var list = el("div", { cls:"rlist", "data-k":"dia:" + rtKey(cur) });
   var roles = sortRoles(YO).filter(function(rol){ return tdCuenta(cur, rol).n; });
   if(!YO.length) list.appendChild(el("div", { cls:"rt-empty", text:"Elegí tu rol en Ajustes → Estoy como." }));
   else if(!roles.length) list.appendChild(el("div", { cls:"rt-empty", text:"No hay tareas para este día." }));
@@ -2499,7 +2501,7 @@ function renderRtAll(wrap, sel){
       el("span", { text:"Todas las tareas" }), el("span", { text: total + (total === 1 ? " tarea" : " tareas") })),
     q
   ));
-  var list = el("div", { cls:"rlist" });
+  var list = el("div", { cls:"rlist", "data-k":"todas" });
   function paint(){
     list.innerHTML = "";
     var words = rtNorm2(rtAllQ).split(/\s+/).filter(Boolean), shown = 0;
