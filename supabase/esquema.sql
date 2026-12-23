@@ -341,8 +341,8 @@ create table public.rutinas_marcas (
 
 
 -- ============ Seguridad por filas (RLS) ============
--- OJO: hoy todas las reglas están abiertas (using (true)): cualquiera con la URL
--- y la anon key puede leer, cambiar o borrar. Se cierra cuando se haga el login.
+-- La base está cerrada: anon no tiene permisos. Las reglas de cada tabla, y las tablas accesos y guias_fichas,
+-- están en 026_acceso_google.sql, 027_cerrar_base.sql, 028_guias_fichas.sql y 029_usuarios.sql (correrlas en ese orden sobre este esquema).
 
 alter table public.protocolos_items     enable row level security;
 alter table public.protocolos_dia       enable row level security;
@@ -366,52 +366,6 @@ alter table public.notas_prueba         enable row level security;
 alter table public.rutinas_roles        enable row level security;
 alter table public.rutinas              enable row level security;
 alter table public.rutinas_marcas       enable row level security;
-
-create policy "acceso publico protocolos_items" on public.protocolos_items
-  as permissive for all to anon using (true) with check (true);
-create policy pub_dia on public.protocolos_dia
-  as permissive for all to anon using (true) with check (true);
-create policy "acceso publico protocolos_config" on public.protocolos_config
-  as permissive for all to anon using (true) with check (true);
-create policy "acceso publico mise_items" on public.mise_items
-  as permissive for all to anon using (true) with check (true);
-create policy "acceso publico mise_lista" on public.mise_lista
-  as permissive for all to anon using (true) with check (true);
-create policy "acceso publico mise_tareas" on public.mise_tareas
-  as permissive for all to anon using (true) with check (true);
-create policy "acceso publico mise_registros" on public.mise_registros
-  as permissive for all to anon using (true) with check (true);
-create policy "acceso publico stock_items" on public.stock_items
-  as permissive for all to anon using (true) with check (true);
-create policy "acceso publico stock_registros" on public.stock_registros
-  as permissive for all to anon using (true) with check (true);
-create policy "acceso publico stock_registro_items" on public.stock_registro_items
-  as permissive for all to anon using (true) with check (true);
-create policy "acceso publico pedidos_borrador" on public.pedidos_borrador
-  as permissive for all to anon using (true) with check (true);
-create policy "acceso publico stock_categorias" on public.stock_categorias
-  as permissive for all to anon using (true) with check (true);
-create policy "acceso publico guias_estado" on public.guias_estado
-  as permissive for all to anon using (true) with check (true);
-create policy "acceso publico balances" on public.balances
-  as permissive for all to anon using (true) with check (true);
-create policy "acceso publico balance_gastos" on public.balance_gastos
-  as permissive for all to anon using (true) with check (true);
-create policy "acceso publico balance_proyeccion" on public.balance_proyeccion
-  as permissive for all to anon using (true) with check (true);
-create policy "acceso publico balance_otros" on public.balance_otros
-  as permissive for all to anon using (true) with check (true);
-create policy "acceso publico arqueos" on public.arqueos
-  as permissive for all to anon using (true) with check (true);
-create policy "acceso publico rutinas_roles" on public.rutinas_roles
-  as permissive for all to anon using (true) with check (true);
-create policy "acceso publico rutinas" on public.rutinas
-  as permissive for all to anon using (true) with check (true);
-create policy "acceso publico rutinas_marcas" on public.rutinas_marcas
-  as permissive for all to anon using (true) with check (true);
-create policy "acceso publico prueba" on public.notas_prueba
-  as permissive for all to public using (true) with check (true);
-
 
 -- ============ Tiempo real ============
 
