@@ -76,6 +76,7 @@ create table public.mise_lista (
   created_at timestamp with time zone not null default now(),
   comment text,
   tipo text,
+  no_hecho boolean not null default false,   -- 024: marcado como "no hecho" (✗); done y no_hecho nunca van juntos
   constraint mise_lista_pkey primary key (id)
 );
 
@@ -447,7 +448,7 @@ begin
          count(*) filter (where tipo_ok = 'tarea'),
          count(*) filter (where tipo_ok = 'tarea' and done),
          coalesce(jsonb_agg(jsonb_build_object(
-           'cat', cat, 'txt', txt, 'done', done, 'tipo', tipo_ok, 'comment', comment)
+           'cat', cat, 'txt', txt, 'done', done, 'tipo', tipo_ok, 'comment', comment, 'no_hecho', no_hecho)
            order by "position"), '[]'::jsonb),
          now()
   from filas

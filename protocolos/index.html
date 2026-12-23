@@ -1,7 +1,7 @@
 <!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Registro de Protocolos</title>
+<title>Tareas</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -295,6 +295,7 @@
      ============================================================ */
   .rt-card{ display:flex; align-items:center; gap:14px; width:100%; padding:16px 18px; margin-bottom:14px; flex-shrink:0;
     border:1px solid var(--line); border-left:1mm solid var(--accent); border-radius:2mm; background:var(--card); cursor:pointer; text-align:left; font-family:inherit; }
+  .rt-card.locked{ opacity:.6; }
   .rt-card:active{ transform:scale(.985); }
   .rt-card .t{ font:700 19px/1.15 Archivo,sans-serif; color:var(--ink); }
   .rt-card .s{ font:700 8pt/1.2 'IBM Plex Mono',monospace; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); margin-top:5px; }
@@ -845,7 +846,8 @@ async function homeFetch(){
     if(!res[1].error){
       var r = (res[1].data || [])[0];
       var its = r ? (r.items || []).filter(function(x){ return x && x.cat !== "Tareas de hoy"; }) : [];
-      HOME_MISE = { dia:dia, total:its.length, done:its.filter(function(x){ return x.done; }).length };
+      HOME_MISE = { dia:dia, hecha:!!r, total:its.length, done:its.filter(function(x){ return x.done; }).length,
+        no:its.filter(function(x){ return !x.done && x.no_hecho; }).length };
       lsSet("mise-hoy", HOME_MISE);
     }
     rtAutoSync();
@@ -868,18 +870,39 @@ function homeEstado(k){
   var its = d.items.filter(function(it){ return YO.indexOf(it.rol||ROL_DEF) >= 0; });
   return { txt:"Tu parte: " + its.filter(function(it){ return it.done; }).length + " de " + its.length, ok:false };
 }
+/* ok = el chequeo de hoy está hecho (ya se eligió qué producir) · completa = además, todo lo de la lista quedó marcado (hecho o no hecho) */
 function miseEstado(){
   var m = HOME_MISE;
-  if(!m || m.dia !== todayStr() || !m.total) return { txt:"Sin hacer", ok:false };
-  if(m.done >= m.total) return { txt:"Completo · " + m.total + " de " + m.total, ok:true };
-  return { txt:"Lista hecha · " + m.done + " de " + m.total, ok:false };
+  if(!m || m.dia !== todayStr() || !(m.hecha || m.total)) return { txt:"Sin hacer", ok:false, completa:false };
+  if(!m.total) return { txt:"Chequeo hecho · nada para producir", ok:true, completa:true };
+  var no = m.no || 0;
+  return { txt:"Chequeo hecho · " + m.done + " de " + m.total + " producidos" + (no ? " · " + no + " no" : ""), ok:true, completa:m.done + no >= m.total };
+}
+
+/* ---- pasos del día: Apertura → Mise and Please → Tareas del día. Devuelve qué falta para abrir el bloque (null = abierto).
+   Cada uno espera solo lo que le toca a sus roles. Si se pasó la hora de la apertura, deja de trabar. El Cierre va por horario. ---- */
+function pasoTrabado(paso){
+  if(protoParaMi("apertura") && !homeEstado("apertura").ok && !vencido("apertura")) return "el Protocolo de Apertura";
+  if(paso === "tareas" && misePara() && !miseEstado().ok) return "la lista de Mise and Please";
+  return null;
+}
+/* tarjeta de un paso todavía bloqueado: se ve gris y al tocarla dice qué falta */
+function trabar(card, falta){
+  var aviso = "Se desbloquea al terminar " + falta;
+  card.classList.add("locked");
+  card.setAttribute("aria-disabled", "true");
+  var s = card.querySelector(".s"); if(s){ s.className = "s"; s.textContent = "🔒 " + aviso; }
+  var pc = card.querySelector(".pc"); if(pc) pc.remove();
+  card.addEventListener("click", function(e){ e.preventDefault(); e.stopImmediatePropagation(); rtAsk({ title:aviso + ".", ok:"Entendido" }, function(){}); }, true);
+  return card;
 }
 
 async function init(){
   state.screen = "home";
-  loadCache();                       // ítems y horarios de la última vez: decide al instante qué protocolo abrir
+  loadCache();                       // ítems y horarios de la última vez: se ve al instante
   rtLoadCache();                     // rutinas de la última vez (para la tarjeta de Rutinas del inicio)
-  if(!(sb && autoOpen())) render();
+  render();
+  watchDay();
   rtFetch();                         // rutinas compartidas (en segundo plano)
   if(!sb) return;
   var pItems = (async function(){
@@ -891,7 +914,6 @@ async function init(){
   var horasAntes = JSON.stringify([DESDE, HASTA]);
   await Promise.all([pItems, pHoras]);
   if(state.screen === "home" || (state.screen === "check" && JSON.stringify([DESDE, HASTA]) !== horasAntes)) render();
-  autoOpen();
   homeFetch();
   var lastLock = lockKey();
   setInterval(function(){
@@ -901,14 +923,20 @@ async function init(){
     lastLock = k;
   }, 30000);
 }
-/* Al entrar a la app: si justo un protocolo (con horario cargado) está en su horario, se abre directo.
-   Solo una vez, y solo si la persona todavía no tocó nada. Con "←" vuelve a la pantalla de elegir. */
-var _touched = false;
-function autoOpen(){
-  if(_touched || state.screen!=="home") return false;
-  var abiertos = PROTO_KEYS.filter(function(k){ return (DESDE[k] || HASTA[k]) && !fueraHora(k) && protoParaMi(k); });
-  if(abiertos.length===1){ openProto(abiertos[0]); return true; }
-  return false;
+/* Al cambiar el día (hora local), lo que haya quedado abierto de ayer se cierra y se ve el día nuevo en cero.
+   Lo de ayer ya está guardado en protocolos_dia, terminado o no. */
+function watchDay(){
+  var dia = todayStr();
+  function check(){
+    if(todayStr() === dia) return;
+    if(["home","check","rutinas"].indexOf(state.screen) < 0) return;   // ⚙, PIN y Registro: al volver al inicio
+    if(document.querySelector(".rt-sheet,.modal-scrim")) return;
+    dia = todayStr(); rtCur = rtToday(); _notaFocus = false;
+    if(state.screen === "check" && NOTA) pushNota();
+    goHome(); rtFetchSoon(10);
+  }
+  setInterval(check, 30000);
+  document.addEventListener("visibilitychange", function(){ if(!document.hidden) check(); });
 }
 function lockKey(){ return PROTO_KEYS.map(function(k){ return fueraHora(k) || "-"; }).join(","); }
 
@@ -918,7 +946,6 @@ function goHome(){ stopRealtime(); clearTimeout(_refreshT); _pend = null; state.
 var _pend = null;
 function itemKey(t){ return String(t||"").trim().toLowerCase(); }
 async function openProto(key){
-  _touched = true;
   var dia = todayStr();
   state.protoKey = key; state.screen = "check"; NOTA = ""; DIA_ID = null; TERMINADO = null; ROLES_OK = {};
   _pend = {};
@@ -1054,7 +1081,6 @@ function yoBar(){
   rolesOrden().forEach(function(r){
     var on = YO.indexOf(r.id) >= 0;
     bar.appendChild(el("button", { cls:"yo-chip"+(on?" on":""), text:r.nombre, onClick:function(){
-      _touched = true;
       setYo(on ? YO.filter(function(x){ return x !== r.id; }) : sortRoles(YO.concat([r.id])));
       render();
     }}));
@@ -1078,8 +1104,8 @@ function renderHome(wrap){
     )
   ));
   wrap.appendChild(el("header", { cls:"top" },
-    el("h1", { text:"Protocolos" }),
-    el("span", { cls:"sub", text:"¿Qué vas a registrar?" })
+    el("h1", { text:"Tareas" }),
+    el("span", { cls:"sub", text:"El día, paso a paso" })
   ));
 
   wrap.appendChild(yoBar());
@@ -1125,8 +1151,8 @@ function renderHome(wrap){
   }
   /* el día en orden: Apertura → Mise and Please → Tareas del día → Cierre (cada bloque, solo si tus roles tienen algo) */
   if(protoParaMi("apertura")) grid.appendChild(protoBtn("apertura"));
-  if(misePara()) grid.appendChild(miseCard());
-  var rc = rtHomeCard(); if(rc){ rc.style.marginBottom = "0"; grid.appendChild(rc); }
+  if(misePara()){ var mc = miseCard(), fm = pasoTrabado("mise"); grid.appendChild(fm ? trabar(mc, fm) : mc); }
+  var rc = rtHomeCard(); if(rc){ rc.style.marginBottom = "0"; var ft = pasoTrabado("tareas"); grid.appendChild(ft ? trabar(rc, ft) : rc); }
   if(protoParaMi("cierre")) grid.appendChild(protoBtn("cierre"));
   wrap.appendChild(grid);
 
@@ -1241,7 +1267,7 @@ function renderCheck(wrap){
 
 /* ---------- PIN ---------- */
 var PIN_NEXT = "config";   // a dónde va después del PIN: "config" | "registro"
-function openPin(next){ _touched = true; _pinErr=""; PIN_NEXT = (next==="registro") ? "registro" : "config"; state.screen="pin"; render(); }
+function openPin(next){ _pinErr=""; PIN_NEXT = (next==="registro") ? "registro" : "config"; state.screen="pin"; render(); }
 function renderPin(wrap){
   wrap.className = "wrap full pin";
   var inp = el("input",{type:"password",inputmode:"numeric",autocomplete:"off",maxlength:"12",placeholder:"••••"});
@@ -1811,24 +1837,30 @@ function rtWhenText(r){
   if(d.join() === "5,6") return "fin de semana";
   return d.map(function(x){ return RT_DAYS[x]; }).join(" ");
 }
-function rtIsDone(d, r){ if(rtAutoHoy(d, r)) return true; var m = RT.done[rtKey(d)]; return !!(m && m[r.id] === true); }
-/* Tareas que se tildan solas cuando se completa su bloque: "Protocolo de apertura", "Lista mise and please", "Protocolo de cierre". */
+function rtIsDone(d, r){ if(rtAutoHoy(d, r)) return true; if(rtAuto(r) === "misefin" && rtKey(d) === rtKey(rtToday())) return false; var m = RT.done[rtKey(d)]; return !!(m && m[r.id] === true); }
+/* Tareas que se tildan solas cuando se completa su bloque: "Protocolo de apertura", "Lista mise and please"
+   (al terminar el chequeo), "Completar tareas de mise and please" (toda la lista marcada, hecha o no) y "Protocolo de cierre". */
 function rtAuto(r){
   var n = rtNorm2(r.nombre).replace(/\s+/g, " ").trim();
   if(n === "protocolo de apertura") return "apertura";
   if(n === "protocolo de cierre") return "cierre";
   if(n === "lista mise and please" || n === "lista de mise and please") return "mise";
+  if(n === "completar tareas de mise and please" || n === "completar tareas de mise") return "misefin";
   return null;
 }
-function rtAutoOk(a){ return a === "mise" ? miseEstado().ok : homeDia(a).terminado; }
+function rtAutoOk(a){ return a === "mise" ? miseEstado().ok : a === "misefin" ? miseEstado().completa : homeDia(a).terminado; }
 function rtAutoHoy(d, r){ var a = rtAuto(r); return !!a && rtKey(d) === rtKey(rtToday()) && rtAutoOk(a); }
 /* deja la marca guardada (para el registro y los otros dispositivos) cuando el bloque se completó */
 function rtAutoSync(){
   if(!sb) return;
   var t = rtToday(), k = rtKey(t);
   rtFor(t, "*").forEach(function(r){
-    if(!rtAutoHoy(t, r)) return;
     var m = RT.done[k] || (RT.done[k] = {});
+    if(rtAuto(r) === "misefin" && !rtAutoHoy(t, r) && m[r.id]){   // se destildó algo en Mise: vuelve a quedar pendiente
+      delete m[r.id];
+      rtWrite(function(){ return sb.from("rutinas_marcas").delete().eq("dia", k).eq("rutina_id", r.id); });
+    }
+    if(!rtAutoHoy(t, r)) return;
     if(m[r.id] === true) return;
     m[r.id] = true;
     rtWrite(function(){ return sb.from("rutinas_marcas").upsert({ dia:k, rutina_id:r.id, estado:"hecha", updated_at:new Date().toISOString() }); });
@@ -1992,7 +2024,7 @@ function rtHomeCard(){
     icon("chevron", 22, "var(--accent)")
   );
 }
-function openRutinas(){ _touched = true; rtCur = rtToday(); state.screen = "rutinas"; render(); rtFetchSoon(10); }
+function openRutinas(){ rtCur = rtToday(); state.screen = "rutinas"; render(); rtFetchSoon(10); }
 
 /* ---- pantalla de Rutinas ---- */
 function renderRutinas(wrap){
