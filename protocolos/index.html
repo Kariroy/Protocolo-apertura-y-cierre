@@ -309,25 +309,17 @@
   .rts .rtop{ padding:calc(env(safe-area-inset-top) + 16px) 16px 10px; border-bottom:1px solid var(--line); flex-shrink:0; }
   .rts .rhead{ display:flex; align-items:center; gap:10px; }
   .rts .rhead h1{ margin:0; font:700 18pt/1 Archivo,sans-serif; letter-spacing:-.015em; flex:1; }
-  .rt-rol{ font:700 9pt/1 'IBM Plex Mono',monospace; letter-spacing:.04em; text-transform:uppercase; color:var(--accent);
-    border:1px solid var(--line); background:var(--card); border-radius:1.5mm; padding:9px 8px; max-width:52%; }
-  .rt-nav{ display:flex; align-items:center; gap:8px; margin-top:12px; }
-  .rt-nav .arr{ width:36px; height:36px; border:1px solid var(--line); background:var(--card); border-radius:1.5mm; font-size:18px; cursor:pointer; color:var(--ink); }
-  .rt-nav .lab{ flex:1; border:none; background:transparent; text-align:left; cursor:pointer; font:700 17px/1.1 Archivo,sans-serif; color:var(--ink); padding:0 4px; }
-  .rt-nav .lab small{ display:block; font:600 8pt/1.4 'IBM Plex Mono',monospace; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); }
-  .rt-ring{ width:46px; height:46px; border-radius:50%; display:grid; place-items:center; flex:none;
-    background:conic-gradient(var(--green) calc(var(--p,0) * 1%), var(--chip) 0); }
-  .rt-ring span{ width:36px; height:36px; border-radius:50%; background:var(--cream); display:grid; place-items:center; font:700 10px 'IBM Plex Mono',monospace; }
-  .rt-week{ display:grid; grid-template-columns:repeat(7,1fr); gap:5px; margin-top:12px; }
+  .rt-week{ display:grid; grid-template-columns:repeat(7,1fr); gap:5px; flex:none; padding:10px 16px; border-bottom:1px solid var(--line); }
   .rt-wd{ border:1px solid var(--line); background:var(--card); border-radius:1.5mm; padding:6px 0 5px; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:2px; font-family:inherit; color:var(--ink); }
-  .rt-wd .l{ font:700 7.5pt 'IBM Plex Mono',monospace; color:var(--muted); }
-  .rt-wd .n{ font:700 14px Archivo,sans-serif; }
-  .rt-wd .bar{ width:70%; height:3px; background:var(--chip); }
-  .rt-wd .bar i{ display:block; height:100%; background:var(--green); }
-  .rt-wd.today{ border-color:var(--accent); }
-  .rt-wd.sel{ background:var(--accent); border-color:var(--accent); color:#fff; }
-  .rt-wd.sel .l{ color:#dbe5f4; }
-  .rt-wd.future{ opacity:.55; }
+  .rt-wd .l{ font:700 7.5pt 'IBM Plex Mono',monospace; color:var(--muted); } .rt-wd .n{ font:700 14px Archivo,sans-serif; }
+  .rt-wd .bar{ width:70%; height:3px; background:var(--chip); } .rt-wd .bar i{ display:block; height:100%; background:var(--green); }
+  .rt-wd.today{ border-color:var(--accent); } .rt-wd.sel{ background:var(--accent); border-color:var(--accent); color:#fff; } .rt-wd.sel .l{ color:#dbe5f4; } .rt-wd.future{ opacity:.55; }
+  .con-barra .rts{ height:calc(100vh - 58px - env(safe-area-inset-bottom)); height:calc(100dvh - 58px - env(safe-area-inset-bottom)); padding-top:env(safe-area-inset-top); padding-bottom:0; }
+  .con-barra .rts .rlist{ padding-bottom:84px; }
+  .rt-mas{ position:fixed; right:16px; bottom:calc(env(safe-area-inset-bottom) + 72px); z-index:10; width:46px; height:46px; padding:0 0 3px; border:0; border-radius:1.5mm; background:var(--accent); color:#fff; font:400 28px/1 Archivo,sans-serif; cursor:pointer; box-shadow:0 4px 14px rgba(30,22,10,.28); }
+  @media (min-width:820px){ .rt-mas{ right:max(16px, calc(50vw - 390px)); } }
+  .rt-off{ padding:8px 16px; } .rt-para{ display:block; margin:6px 0 4px; text-align:left; font:700 8pt/1 'IBM Plex Mono',monospace; text-transform:uppercase; color:var(--muted); }
+  .modal select.rt-in{ width:100%; font:600 16px Archivo,sans-serif; padding:11px; border:1px solid var(--line); border-radius:1.5mm; background:var(--cream); color:var(--ink); }
   .rts .rlist{ flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:0 0 16px; }
   .rts .rlist > .rt-sec, .rts .rlist > .sec{ margin-left:16px; margin-right:16px; }
   /* tabla Ítem · Hecho · No hecho (igual que en Mise) */
@@ -1257,7 +1249,7 @@ function render(){
   var prevScreen = _renderedScreen;
   app.innerHTML = "";
   document.body.style.overflow = "hidden";
-  document.documentElement.classList.toggle("con-barra", ["home","ajustes","yo","historial","usuarios","usuario"].indexOf(state.screen) >= 0);
+  document.documentElement.classList.toggle("con-barra", ["home","ajustes","yo","historial","usuarios","usuario"].indexOf(state.screen) >= 0 || (state.screen === "rutinas" && !rtAllView));
   var wrap = el("div", { cls:"wrap" });
   if(state.screen === "home") renderHome(wrap);
   else if(state.screen === "check") renderCheck(wrap);
@@ -1314,6 +1306,7 @@ function renderAjustes(wrap){
     ACCESO.admin ? menuFila("Usuarios", pendientes().length ? pendientes().length + (pendientes().length === 1 ? " solicitud" : " solicitudes") : "", function(){ irA("usuarios"); cargarUsuarios(); }) : null,
     ACCESO.admin ? menuFila("Estoy como", yo.length ? yo.join(", ") : "Elegir", function(){ irA("yo"); }) : null,
     !ACCESO.admin ? null : menuFila("Roles", "", function(){ conPermiso(function(){ enterConfig("roles", "ajustes"); }); }),
+    !ACCESO.admin ? null : menuFila("Tareas del día", "Tareas fijas", function(){ conPermiso(function(){ rtVolver = "ajustes"; rtAllView = true; openRutinas(); }); }),
     menuFila("Cerrar sesión", ACCESO.email, function(){ confirmDialog("¿Cerrar la sesión en este dispositivo?", ACCESO.salir, "Cerrar sesión"); })));
 }
 /* ---------- Usuarios (tabla accesos): quién entra y con qué roles. Quien entra con una cuenta que no figura queda como solicitud ---------- */
@@ -2328,7 +2321,7 @@ function rtAsk(o, onOk){
 function rtNeedAdmin(fn){ conPermiso(fn); }
 
 /* ---- tarjeta del inicio: Tareas del día (solo las de tus roles) ---- */
-function rtEsEncargado(){ return YO.indexOf("encargado") >= 0; }
+function rtPuedeSueltas(){ return ACCESO.admin || YO.indexOf("encargado") >= 0; }   // tareas de hoy, sin repetir
 /* tarjeta de un paso del día: la misma para Apertura, Mise, Tareas y Cierre (CSS .pasos iguala el alto) */
 function pasoCard(card, ok, ic, titulo, estado, extra){
   card.appendChild(el("div", { cls:"ic"+(ok?" ok":"") }, ok ? "✓" : ic));
@@ -2338,7 +2331,7 @@ function pasoCard(card, ok, ic, titulo, estado, extra){
 }
 function rtHomeCard(){
   var c = tdCuenta(rtToday());
-  if(!c.n && !rtEsEncargado()) return null;
+  if(!c.n && !rtPuedeSueltas()) return null;
   var ok = c.n > 0 && c.h === c.n;
   var card = pasoCard(el("button", { cls:"rt-card"+(ok ? " dim" : ""), onClick:openRutinas }), ok, "↻", "Tareas del día", c.n ? c.h + " de " + c.n : "Nada para hoy");
   if(c.n) card.insertBefore(el("div", { cls:"pc", text: Math.round(c.h*100/c.n) + "%" }), card.lastChild);
@@ -2351,54 +2344,17 @@ function openRutinas(){ rtCur = rtToday(); state.screen = "rutinas"; render(); r
 /* ---- pantalla de Rutinas ---- */
 function renderRutinas(wrap){
   wrap.className = "wrap rts";
-  var t = rtToday(), cur = rtCur, isFuture = cur > t;
-  var rel = rtKey(cur) === rtKey(t) ? "Hoy" : rtKey(cur) === rtKey(rtAdd(t,-1)) ? "Ayer" : rtKey(cur) === rtKey(rtAdd(t,1)) ? "Mañana" : cap(RT_DAY_NAMES[rtDow(cur)]);
-  var p = rtProgress(cur);
-
-  /* vista: las de tus roles (por día) o todas; también los roles */
-  var sel = el("select", { cls:"rt-rol solo-admin", "aria-label":"Vista" });
-  sel.appendChild(el("option", { value:"+mine", text:"Tus roles" }));
-  sel.appendChild(el("option", { value:"+all", text:"☰ Todas las tareas" }));
-  sel.appendChild(el("option", { disabled:true, text:"──────────" }));
-  sel.appendChild(el("option", { value:"+new", text:"＋ Nuevo rol…" }));
-  var selCur = function(){ return rtAllView ? "+all" : "+mine"; };
-  sel.value = selCur();
-  sel.addEventListener("change", function(){
-    var v = sel.value; sel.value = selCur();
-    if(v === "+all"){ rtAllView = true; render(); }
-    else if(v === "+mine"){ rtAllView = false; render(); }
-    else if(v === "+new") rtNeedAdmin(rtNewRol);
-  });
-  if(rtAllView){ renderRtAll(wrap, sel); return; }
-
-  /* semana */
-  var mon = rtAdd(cur, -rtDow(cur)), week = el("div", { cls:"rt-week" });
-  for(var i=0;i<7;i++){
-    (function(d, i){
-      var pr = d > t ? 0 : (rtProgress(d) || 0);
-      week.appendChild(el("button", { cls:"rt-wd"+(rtKey(d)===rtKey(t)?" today":"")+(rtKey(d)===rtKey(cur)?" sel":"")+(d>t?" future":""),
-        onClick:function(){ rtCur = d; render(); } },
-        el("span",{cls:"l",text:RT_DAYS[i]}), el("span",{cls:"n",text:d.getDate()}),
-        el("span",{cls:"bar"}, el("i",{style:{width:pr+"%"}}))));
-    })(rtAdd(mon, i), i);
-  }
-
-  wrap.appendChild(el("div", { cls:"rtop" },
-    el("div", { cls:"rhead" },
-      el("button", { cls:"iconbtn", onClick:salirRutinas, "aria-label":"Volver" }, icon("arrow", 20, "#6B6155")),
-      el("h1", { text:"Tareas del día" }),
-      sel
-    ),
-    el("div", { cls:"rt-nav" },
-      el("button", { cls:"arr", text:"‹", onClick:function(){ rtCur = rtAdd(rtCur,-1); render(); } }),
-      el("button", { cls:"lab", onClick:function(){ rtCur = rtToday(); render(); } },
-        rel, el("small", { text: RT_DAY_NAMES[rtDow(cur)] + " " + cur.getDate() + " " + RT_MONTHS[cur.getMonth()].slice(0,3) })),
-      el("button", { cls:"arr", text:"›", onClick:function(){ rtCur = rtAdd(rtCur,1); render(); } }),
-      el("div", { cls:"rt-ring", style:{ "--p": p || 0 } }, el("span", { text: p === null ? "–" : p + "%" }))
-    ),
-    week
-  ));
-  wrap.querySelector(".rt-ring").style.setProperty("--p", p || 0);
+  if(rtAllView){ renderRtAll(wrap); return; }   // Ajustes → Tareas del día: las fijas
+  var t = rtToday(), cur = rtCur, isFuture = cur > t;   // se vuelve al inicio con la barra de abajo
+  var mon = rtAdd(t, -rtDow(t)), week = el("div", { cls:"rt-week" });   // los días de esta semana
+  for(var i=0;i<7;i++) (function(d, i){
+    var pr = d > t ? 0 : (rtProgress(d) || 0);
+    week.appendChild(el("button", { cls:"rt-wd"+(rtKey(d)===rtKey(t)?" today":"")+(rtKey(d)===rtKey(cur)?" sel":"")+(d>t?" future":""),
+      onClick:function(){ rtCur = d; render(); } },
+      el("span",{cls:"l",text:RT_DAYS[i]}), el("span",{cls:"n",text:d.getDate()}),
+      el("span",{cls:"bar"}, el("i",{style:{width:pr+"%"}}))));
+  })(rtAdd(mon, i), i);
+  wrap.appendChild(week);
 
   /* una tabla por rol (plegable si hay más de uno) y adentro por secciones: lo que salió de la mise y las fijas, juntas */
   var list = el("div", { cls:"rlist", "data-k":"dia:" + rtKey(cur) });
@@ -2413,13 +2369,8 @@ function renderRutinas(wrap){
   });
   wrap.appendChild(list);
 
-  wrap.appendChild(el("div", { cls:"rfoot" },
-    el("div", { cls:"rbtns" },
-      rtEsEncargado() && !isFuture ? el("button", { cls:"btn", text:"＋ Tarea de hoy", onClick:function(){ rtSuelta(cur); } }) : null,
-      el("button", { cls:"solo-admin btn"+(rtEsEncargado() && !isFuture ? " ghost" : ""), text:"＋ Tarea fija", onClick:function(){ rtNeedAdmin(function(){ rtOpenEd(null); }); } })
-    ),
-    sb && !RT.err ? null : el("div", { cls:"synced off", text: sb ? "No se pudo sincronizar" : "Sin conexión" })
-  ));
+  if(!sb || RT.err) wrap.appendChild(el("div", { cls:"synced off rt-off", text: sb ? "No se pudo sincronizar" : "Sin conexión" }));
+  if(rtPuedeSueltas() && !isFuture) wrap.appendChild(el("button", { cls:"rt-mas", type:"button", text:"+", "aria-label":"Agregar tarea de hoy", onClick:function(){ rtSuelta(rtCur); } }));
 }
 function tdTabla(rol, d, futuro){
   var secs = [], tabla = el("div", { cls:"qt", role:"table" });
@@ -2462,7 +2413,7 @@ function fijaFila(r, d, futuro){
   return tdFila(r.nombre, [from ? el("div",{cls:"qnota",text:rtCarryText(from)}) : null, r.hora ? el("div",{cls:"qd",text:r.hora}) : null, r.fecha ? el("div",{cls:"qd",text:"Solo hoy"}) : null], [
       link ? el("a", { cls:"qico", href:link[0], target:"_blank", rel:"noopener", "aria-label":"Abrir link: " + r.nombre, text:"🔗" }) : null,
       r.notas ? el("button", { cls:"qico", type:"button", "aria-label":"Ver notas: " + r.nombre, text:"ⓘ", onClick:function(){ rtAsk({ title:r.nombre + "\n\n" + r.notas, ok:"Listo" }, function(){}); } }) : null,
-      r.fecha && rtEsEncargado() ? el("button", { cls:"qico", type:"button", "aria-label":"Borrar: " + r.nombre, text:"✕", onClick:function(){ rtBorrarSuelta(r); } }) : null],
+      r.fecha && rtPuedeSueltas() ? el("button", { cls:"qico", type:"button", "aria-label":"Borrar: " + r.nombre, text:"✕", onClick:function(){ rtBorrarSuelta(r); } }) : null],
     rtIsDone(d, r) ? "hecha" : rtIsMiss(d, r) ? "no" : null,
     function(e){ if(auto) rtAsk({ title:"«" + r.nombre + "» se marca sola cuando se completa ese bloque.", ok:"Entendido" }, function(){}); else rtPoner(r, d, e); }, futuro);
 }
@@ -2484,7 +2435,7 @@ function rtSchedText(r){
     return (d.length === 1 ? "cada " : "") + rtJoin(d.map(function(x){ return RT_DAY_NAMES[x]; }));
   return rtWhenText(r) || "todos los días";
 }
-function renderRtAll(wrap, sel){
+function renderRtAll(wrap){
   var hoyK = rtKey(rtToday());
   var vivas = RT.rutinas.filter(function(r){ return !r.fecha || r.fecha >= hoyK; });   // las sueltas de días pasados no
   var total = vivas.length;
@@ -2494,8 +2445,7 @@ function renderRtAll(wrap, sel){
   wrap.appendChild(el("div", { cls:"rtop" },
     el("div", { cls:"rhead" },
       el("button", { cls:"iconbtn", onClick:salirRutinas, "aria-label":"Volver" }, icon("arrow", 20, "#6B6155")),
-      el("h1", { text:"Tareas del día" }),
-      sel
+      el("h1", { text:"Tareas del día" })
     ),
     el("div", { cls:"rt-sec-h", style:{ marginTop:"12px", borderBottom:"none", paddingBottom:"0" } },
       el("span", { text:"Todas las tareas" }), el("span", { text: total + (total === 1 ? " tarea" : " tareas") })),
@@ -2559,15 +2509,10 @@ function rtSuelta(d){
   var rol = sortRoles(YO.filter(function(x){ return x !== "encargado"; }))[0] || (RT.roles[0] && RT.roles[0].id) || RT_MAIN;
   var scrim = el("div",{cls:"modal-scrim"}), close = function(){ scrim.remove(); };
   var inp = el("input",{cls:"rt-in", type:"text", autocomplete:"off", placeholder:"Qué hay que hacer"});
-  var chips = el("div",{cls:"yo-bar", style:{ margin:"10px 0 4px" }});
-  function paint(){
-    chips.innerHTML = "";
-    chips.appendChild(el("span",{cls:"yo-l",text:"Para:"}));
-    rolesOrden().forEach(function(g){
-      chips.appendChild(el("button",{cls:"yo-chip"+(g.id===rol?" on":""), text:g.nombre, onClick:function(){ rol = g.id; paint(); }}));
-    });
-  }
-  paint();
+  var quien = el("select",{cls:"rt-in", "aria-label":"Para qué rol"});
+  rolesOrden().forEach(function(g){ quien.appendChild(el("option",{ value:g.id, text:g.nombre })); });
+  quien.value = rol;
+  quien.addEventListener("change", function(){ rol = quien.value; });
   var err = el("div",{cls:"rt-err"});
   var ok = function(){
     var v = inp.value.replace(/\s+/g," ").trim();
@@ -2578,10 +2523,11 @@ function rtSuelta(d){
     SEC_OPEN["td:" + rol] = true;
     close();
     rtWrite(function(){ return sb.from("rutinas").insert(rtRowOut(r)); });
+    if(YO.indexOf(rol) < 0) rtAsk({ title:"Agregada para " + rolNombre(rol) + ".", ok:"Listo" }, function(){});   // no es tu rol: acá no aparece
   };
   inp.addEventListener("keydown", function(e){ if(e.key === "Enter") ok(); });
   scrim.addEventListener("click", function(e){ if(e.target === scrim) close(); });
-  scrim.appendChild(el("div",{cls:"modal"}, el("p",{text:"Tarea de hoy (no se repite)"}), inp, chips, err,
+  scrim.appendChild(el("div",{cls:"modal"}, el("p",{text:"Tarea de hoy (no se repite)"}), inp, el("label",{cls:"rt-para", text:"Para"}), quien, err,
     el("div",{cls:"mrow"}, el("button",{text:"Cancelar", onClick:close}), el("button",{cls:"go", text:"Agregar", style:{ background:"var(--accent)" }, onClick:ok}))));
   app.appendChild(scrim);
   setTimeout(function(){ try{ inp.focus(); }catch(e){} }, 60);
