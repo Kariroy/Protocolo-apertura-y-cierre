@@ -379,13 +379,36 @@
   .menu-card .mt{font:700 16pt/1.1 Archivo,sans-serif}
   .menu-card .md{font-size:10pt;line-height:1.4;color:var(--muted)}
   .menu-card .mg{font:700 8pt/1 'IBM Plex Mono',monospace;letter-spacing:.05em;text-transform:uppercase;color:var(--accent);margin-top:1mm}
-  .arq-sem{display:flex;justify-content:space-between;align-items:flex-end;gap:3mm;padding:4mm 1mm 2mm;border-bottom:2px solid var(--accent)}
-  .arq-sem b{font:700 10.5pt/1.2 Archivo,sans-serif;display:block}
-  .arq-sem span{font:600 7.5pt/1.3 'IBM Plex Mono',monospace;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
-  .arq-sem-v{text-align:right} .arq-sem-v b{font:700 13pt/1.2 'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums;color:var(--accent)}
+  /* arqueo en bloques + totales para copiar + registro en tabla */
+  .arq-b{background:var(--card,#fff);border:1px solid #d5ccb9;margin-bottom:5mm;padding:3mm 3.6mm}
+  .arq-b > h2{margin:-3mm -3.6mm 2mm;padding:2.6mm 3.6mm;background:#efe8da;border-bottom:1px solid #d5ccb9;font:700 12pt/1.1 Archivo,sans-serif}
+  .arq-form .bal-save{margin:0 0 6mm;border:1px solid #d5ccb9;border-radius:0}
+  .arq-pef tr td{border-bottom:none;font-weight:700}
+  .arq-res td{padding:2.2mm 1mm;border-bottom:1px solid #e2dbcd} .arq-res tr:last-child td{border-bottom:none;font-weight:700}
+  .arq-cops{display:grid;grid-template-columns:1fr 1fr;gap:2.4mm;margin-top:3mm}
+  .arq-cop{display:grid;gap:1.4mm;justify-items:start;text-align:left;min-width:0;padding:2.8mm 3mm;border:1px solid var(--accent);border-radius:1mm;background:#fff;color:var(--ink,#1c1a17);cursor:pointer}
+  .arq-cop:active{background:#eef3fb}
+  .arq-cop span{font:700 7.5pt/1 'IBM Plex Mono',monospace;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+  .arq-cop b{font:700 12.5pt/1.1 'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.03em}
+  .arq-cop small{font:700 7.5pt/1 'IBM Plex Mono',monospace;letter-spacing:.05em;text-transform:uppercase;color:var(--accent)}
+  .arq-de{margin-top:2mm;font-size:9.5pt;color:var(--muted)} .arq-de:empty{display:none}
+  .arq-filtro{display:flex;align-items:flex-end;gap:2.4mm;margin-bottom:3mm}
+  .arq-filtro label{display:grid;gap:1mm;min-width:0} .arq-filtro label span{font:700 7.5pt/1 'IBM Plex Mono',monospace;text-transform:uppercase;color:var(--muted)}
+  .arq-filtro .bal-in{width:36mm;max-width:100%}
+  .arq-reg{border:1px solid #d5ccb9;background:#fff}
+  .arq-f{display:grid;grid-template-columns:minmax(0,1.05fr) repeat(3,minmax(0,1fr));width:100%;padding:0;border:0;border-bottom:1px solid #d5ccb9;border-radius:0;background:none;color:inherit;font:600 10pt/1.2 'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums;text-align:right;cursor:pointer}
+  .arq-reg > :last-child{border-bottom:0}
+  .arq-f > span{display:flex;flex-direction:column;justify-content:center;min-height:46px;padding:1.6mm 1.6mm;min-width:0} .arq-f > * + *{border-left:1px solid #d5ccb9}
+  .arq-f > span:first-child{text-align:left} .arq-f b{font:600 10.5pt/1.2 Archivo,sans-serif} .arq-f small{font:400 8pt/1.2 Archivo,sans-serif;color:var(--muted)}
+  .arq-f.cab{background:#efe8da;cursor:default;font:700 8pt/1 'IBM Plex Mono',monospace;text-transform:uppercase;color:#3a352d} .arq-f.cab > span{min-height:34px}
+  .arq-f.open{background:#eef3fb}
   @media (max-width:480px){
+    .arq-f{font-size:8.6pt;letter-spacing:-.03em} .arq-cop b{font-size:11.5pt} .arq-filtro .bal-in{width:33mm}
     .arq-tbl{font-size:9.5pt} .arq-cnt .bal-in{width:20mm}
-    .arq-tar .bal-in.m{min-width:0;width:18mm} .arq-tar td{padding:1mm .6mm} .arq-tar td:first-child .bal-in{min-width:27mm}
+    .arq-b{padding:3mm 2mm} .arq-b > h2{margin:-3mm -2mm 2mm}
+    .arq-tar td,.arq-tar th{padding-left:.4mm;padding-right:.4mm} .arq-tar .bal-in.m{min-width:0;width:18.6mm;padding-left:.6mm;padding-right:1mm;font-size:9pt;letter-spacing:-.04em}
+    .arq-tar td:first-child .bal-in{min-width:22mm;padding-left:1.4mm;padding-right:1mm;font-size:9pt} .arq-tar td.num{font-size:8.6pt;letter-spacing:-.05em}
+    .arq-b .bal-top .bal-in[type=text]{flex:1;min-width:0;width:26mm!important}
   }
   /* ===== BARRA DE ABAJO — igual en Tareas, Stock, Guías y Administración (si cambia, cambiar en las 4) ===== */
   .barra{ position:fixed; left:0; right:0; bottom:0; z-index:15; display:none; justify-content:center; background:#fff; border-top:1px solid #d5ccb9; padding-bottom:env(safe-area-inset-bottom); }
@@ -443,22 +466,8 @@ document.querySelectorAll(".barra a[data-cfg]").forEach(function(a){
 });
 </script>
 <div class="wrap">
-  <header class="top">
-    <h1>Administración</h1>
-    <span class="sub">Balance, arqueo y cierre de mes</span>
-  </header>
-
   <section id="view-panel" hidden>
-    <div class="bar" id="bar">
-      <div class="sec-nav">
-        <a class="home-link sec-back" href="#" id="sec-back">← Administración</a>
-        <span class="sec-title" id="sec-title"></span>
-      </div>
-      <div style="display:flex;align-items:center;gap:2mm">
-        <span class="upd" id="upd"></span>
-        <button class="btn ghost" id="reload" type="button">Actualizar</button>
-      </div>
-    </div>
+    <div class="bar" id="bar"><h1 class="sec-title" id="sec-title"></h1></div>
     <div id="pane"></div>
   </section>
 </div>
@@ -600,19 +609,44 @@ var TAB = "menu";
 var SECCIONES = { balance:"Balance", arqueo:"Arqueo de caja", cierre:"Cierre de mes" };
 var DATA = { balance:null };
 var ERR = { balance:null };
-$("reload").addEventListener("click", function(){ loadAll(); });
 function openPanel(){ $("view-panel").hidden = false; loadAll(); }
 async function loadAll(){
   DATA = { balance:null }; ERR = { balance:null };
   render();
   await Promise.all([loadBalance(), loadFlujo(), loadArqueos(), loadCierres()]);
-  $("upd").textContent = "Actualizado " + hora(new Date().toISOString());
+  SYNC_AT = Date.now();
   render();
 }
+/* Los datos se traen solos: al entrar a cada pantalla, al volver a la app y al recuperar la conexión (si algo falló, reintenta).
+   Nunca pisa lo que está sin guardar ni redibuja mientras se escribe; si falla, se queda con lo que ya había. */
+var SYNC_AT = 0, SYNC_ON = false;
+function hayError(){ return !!(ERR.balance || ARQ.err || CIE.err || FLU.err); }
+async function sincronizar(){
+  if(SYNC_ON || !SYNC_AT || Date.now() - SYNC_AT < 2000 || document.hidden) return;
+  if(BAL.guardando || ARQ.guardando || CIE.guardando || CIE.trayendo) return;
+  SYNC_ON = true;
+  var b = DATA.balance, eb = ERR.balance, a = ARQ.lista, c = CIE.lista;
+  try{
+    ERR.balance = null;
+    await Promise.all([loadBalance(), pendientes().alguno ? null : loadFlujo(true), loadArqueos(), loadCierres()]);
+    if(ERR.balance && !eb && b){ ERR.balance = null; DATA.balance = b; }
+    if(ARQ.err && a){ ARQ.err = null; ARQ.lista = a; }
+    if(CIE.err && c){ CIE.err = null; CIE.lista = c; }
+  } finally { SYNC_ON = false; SYNC_AT = Date.now(); }
+  var F = ARQ.form;
+  if(F && !F.id && arqVacio(F) && F.creada && F.creada !== hoyISO()) ARQ.form = arqFormNuevo();   // quedó abierto de un día para el otro
+  var x = document.activeElement;
+  if(x && $("pane").contains(x) && /^(INPUT|TEXTAREA|SELECT)$/.test(x.tagName)) return;
+  render();
+}
+document.addEventListener("visibilitychange", sincronizar);
+window.addEventListener("focus", sincronizar);
+window.addEventListener("online", sincronizar);
+setInterval(function(){ if(SYNC_AT && hayError()) sincronizar(); }, 20000);
 function tabDeHash(){ var h = (location.hash || "").replace(/^#/, ""); return SECCIONES[h] ? h : "menu"; }
 TAB = tabDeHash();
-window.addEventListener("hashchange", function(){ TAB = tabDeHash(); render(); window.scrollTo(0, 0); });
-$("sec-back").addEventListener("click", function(e){ e.preventDefault(); if(history.length > 1 && TAB !== "menu") history.back(); else location.hash = ""; });
+window.addEventListener("hashchange", function(){ TAB = tabDeHash(); render(); window.scrollTo(0, 0); sincronizar(); });
+
 function irA(sec){ location.hash = sec; }
 function renderMenu(pane){
   var g = el("div", { cls:"menu-grid" });
@@ -626,7 +660,7 @@ function renderMenu(pane){
 }
 function render(){
   var pane = $("pane"); pane.innerHTML = "";
-  $("sec-back").hidden = TAB === "menu";
+  $("bar").hidden = TAB === "menu";
   document.body.classList.toggle("cie-ancho", TAB === "cierre");
   $("sec-title").textContent = TAB === "menu" ? "" : SECCIONES[TAB];
   if(TAB === "menu"){ renderMenu(pane); return; }
@@ -635,7 +669,7 @@ function render(){
   if(ERR.balance === "sin-tabla"){ renderBalanceSinTabla(pane); return; }
   if(ERR.balance){
     pane.appendChild(el("div", { cls:"aviso" }, el("b", { text:"No se pudieron cargar los datos. " }),
-      "Revisá la conexión y tocá Actualizar. (" + ERR.balance + ")"));
+      "Revisá la conexión: se reintenta solo. (" + ERR.balance + ")"));
     return;
   }
   if(DATA.balance === null){ pane.appendChild(el("div", { cls:"empty", text:"Cargando…" })); return; }
@@ -744,10 +778,13 @@ async function fluReq(metodo, tabla, query, cuerpo, devolver){
   return (metodo === "GET" || devolver) ? res.json() : null;
 }
 
-async function loadFlujo(){
+async function loadFlujo(auto){
+  var otr = null, otrErr = null;
+  try{ otr = await fluReq("GET", "balance_otros", "select=*&order=position.asc,id.asc"); } catch(e){ otrErr = e; }   // Otros a pagar (016): si falla, el resto sigue andando
   try{
     var r = await Promise.all([ fluReq("GET", "balance_gastos", "select=*&order=position.asc,id.asc"),
                                 fluReq("GET", "balance_proyeccion", "select=*&id=eq.1") ]);
+    if(auto && (otrErr || pendientes().alguno)) return;   // empezó a editar mientras cargaba
     FLU.gastos = r[0]; FLU.proyExiste = !!r[1].length;
     // 017: pagado_mes = mes en que se pagó ('2026-12'); fuera de ese mes se muestra sin tachar
     FLU.mesAuto = !r[0].length || ("pagado_mes" in r[0][0]);
@@ -756,10 +793,8 @@ async function loadFlujo(){
     FLU.comCol = !r[1].length || ("comision_pct" in r[1][0]);   // 018
     if(FLU.proy.comision_pct == null) FLU.proy.comision_pct = 0;
     FLU.err = null;
-  }catch(e){ FLU.err = e.sinTabla ? "sin-tabla" : e.message; }
-  // Otros a pagar (migración 016): si falla, el resto sigue andando
-  try{ FLU.otros = await fluReq("GET", "balance_otros", "select=*&order=position.asc,id.asc"); FLU.errOtros = null; }
-  catch(e){ FLU.otros = null; FLU.errOtros = e.sinTabla ? "sin-tabla" : e.message; }
+  }catch(e){ if(auto && FLU.gastos) return; FLU.err = e.sinTabla ? "sin-tabla" : e.message; }
+  FLU.otros = otr; FLU.errOtros = otrErr ? (otrErr.sinTabla ? "sin-tabla" : otrErr.message) : null;
   // foto de lo guardado, para saber qué cambió al tocar "Guardar"
   FLU.orig = { gastos:clonar(FLU.gastos) || [], otros:clonar(FLU.otros) || [], proy:clonar(FLU.proy) };
   FLU.borrar = { gastos:[], otros:[] };
@@ -824,7 +859,7 @@ function balFinEl(){
 
 function fluSinTabla(cont){
   cont.appendChild(el("div", { cls:"aviso" }, el("b", { text:"Faltan las tablas de gastos fijos y proyección. " }),
-    "Hay que correr una vez supabase/015_balance_gastos_proyeccion.sql en Supabase → SQL Editor y después tocar Actualizar."));
+    "Hay que correr una vez supabase/015_balance_gastos_proyeccion.sql en Supabase → SQL Editor y volver a entrar."));
 }
 function fluRefrescar(){
   var a = $("bal-fin"); if(a) a.replaceWith(balFinEl());
@@ -972,7 +1007,7 @@ function proyCalcEl(){
 
 function renderBalanceSinTabla(pane){
   pane.appendChild(el("div", { cls:"aviso" }, el("b", { text:"Falta crear la tabla de balances. " }),
-    "Hay que correr una vez supabase/013_balances.sql en Supabase → SQL Editor y después tocar Actualizar."));
+    "Hay que correr una vez supabase/013_balances.sql en Supabase → SQL Editor y volver a entrar."));
 }
 
 function renderBalance(pane){
@@ -1628,8 +1663,8 @@ function cieHist(){
 }
 function renderCierre(pane){
   if(CIE.err === "sin-tabla"){ pane.appendChild(el("div", { cls:"aviso" }, el("b", { text:"Falta crear la tabla del cierre de mes. " }),
-    "Hay que correr una vez supabase/020_cierres_mes.sql en Supabase → SQL Editor y después tocar Actualizar.")); return; }
-  if(CIE.err){ pane.appendChild(el("div", { cls:"aviso" }, el("b", { text:"No se pudieron cargar los cierres. " }), "Revisá la conexión y tocá Actualizar. (" + CIE.err + ")")); return; }
+    "Hay que correr una vez supabase/020_cierres_mes.sql en Supabase → SQL Editor y volver a entrar.")); return; }
+  if(CIE.err){ pane.appendChild(el("div", { cls:"aviso" }, el("b", { text:"No se pudieron cargar los cierres. " }), "Revisá la conexión: se reintenta solo. (" + CIE.err + ")")); return; }
   if(!CIE.form){ pane.appendChild(el("div", { cls:"empty", text:"Cargando…" })); return; }
   pane.appendChild(el("div", { cls:"aviso cie-solopc" }, el("b", { text:"Solo disponible en computadora. " }), "El cierre de mes se carga y se mira desde la compu."));
   var block = el("div", { cls:"bal-block cie-pc" });
@@ -1700,11 +1735,11 @@ var ARQ_DEN = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000];
 var ARQ_MONEDA = { 1:true, 2:true, 5:true, 10:true };
 var ARQ_TAR_DEF = ["Visa", "Visa BPS", "Visa débito", "Mastercard prepaga", "Mastercard débito", "Mastercard", "Visa alimentación"];
 var ARQ_BORRADOR = "admin:arqueo-borrador";
-var ARQ = { lista:null, err:null, form:null, open:{}, guardando:false, msg:"", msgErr:false };
+var ARQ = { lista:null, err:null, form:null, open:{}, guardando:false, msg:"", msgErr:false, filtro:{ desde:"", hasta:"" }, ultima:"" };
 
 async function loadArqueos(){
   ARQ.err = null;
-  try{ ARQ.lista = await fluReq("GET", "arqueos", "select=*&order=fecha.desc,created_at.desc&limit=200"); }
+  try{ ARQ.lista = await fluReq("GET", "arqueos", "select=*&order=fecha.desc,created_at.desc&limit=1000"); }
   catch(e){ ARQ.lista = null; ARQ.err = e.sinTabla ? "sin-tabla" : e.message; }
 }
 function arqCant(v){ var n = parseInt(String(v == null ? "" : v).replace(/[^\d]/g, ""), 10); return isNaN(n) ? 0 : n; }
@@ -1714,7 +1749,7 @@ function arqTiposBase(){
   return t.filter(function(x){ return espaciosB(x); });
 }
 function arqFormNuevo(){
-  return { id:null, fecha:hoyISO(), turno:"Día completo", responsable:"", billetes:{},
+  return { id:null, creada:hoyISO(), fecha:hoyISO(), turno:"Día completo", responsable:"", billetes:{},
     tarjetas: arqTiposBase().map(function(t){ return { tipo:t, monto:"", propina:"" }; }),
     propina_efectivo:"", propina_en_caja:false };
 }
@@ -1727,7 +1762,7 @@ function arqFormDe(a){
     propina_en_caja:!!a.propina_en_caja };
 }
 function arqGuardarBorrador(){ try{ localStorage.setItem(ARQ_BORRADOR, JSON.stringify(ARQ.form)); }catch(e){} }
-function arqLeerBorrador(){ try{ var x = JSON.parse(localStorage.getItem(ARQ_BORRADOR) || "null"); return x && x.billetes && x.tarjetas ? x : null; }catch(e){ return null; } }
+function arqLeerBorrador(){ try{ var x = JSON.parse(localStorage.getItem(ARQ_BORRADOR) || "null"); if(x && !x.id) x.responsable = ""; return x && x.billetes && x.tarjetas ? x : null; }catch(e){ return null; } }
 function arqBorrarBorrador(){ try{ localStorage.removeItem(ARQ_BORRADOR); }catch(e){} }
 
 /* cuentas (sirven para el formulario y para lo guardado) */
@@ -1742,15 +1777,15 @@ function arqTot(a){
 }
 function arqVacio(F){
   var t = arqTot(F);
-  return !t.ef && !t.cob && !t.tarProp && !t.propEf && !espaciosB(F.responsable);
+  return !t.ef && !t.cob && !t.tarProp && !t.propEf;
 }
 
 function renderArqueo(pane){
   if(ARQ.err === "sin-tabla"){
     pane.appendChild(el("div", { cls:"aviso" }, el("b", { text:"Falta crear la tabla de arqueos. " }),
-      "Hay que correr una vez supabase/017_arqueos.sql en Supabase → SQL Editor y después tocar Actualizar. Mientras tanto podés contar: lo que cargues queda guardado en este navegador."));
+      "Hay que correr una vez supabase/017_arqueos.sql en Supabase → SQL Editor y volver a entrar. Mientras tanto podés contar: lo que cargues queda guardado en este navegador."));
   } else if(ARQ.err){
-    pane.appendChild(el("div", { cls:"aviso" }, el("b", { text:"No se pudieron cargar los arqueos. " }), "Revisá la conexión y tocá Actualizar. (" + ARQ.err + ")"));
+    pane.appendChild(el("div", { cls:"aviso" }, el("b", { text:"No se pudieron cargar los arqueos. " }), "Revisá la conexión: se reintenta solo. (" + ARQ.err + ")"));
   } else if(ARQ.lista === null){ pane.appendChild(el("div", { cls:"empty", text:"Cargando…" })); return; }
   if(!ARQ.form) ARQ.form = arqLeerBorrador() || arqFormNuevo();
   pane.appendChild(arqFormEl());
@@ -1762,25 +1797,31 @@ function renderArqueo(pane){
 
 function arqFormEl(){
   var F = ARQ.form;
-  var block = el("div", { cls:"bal-block" });
+  var form = el("div", { cls:"arq-form" }), block;
+  function bloque(titulo){ block = el("section", { cls:"arq-b" }, titulo ? el("h2", { text:titulo }) : null); form.appendChild(block); }
+  bloque();
   if(F.id) block.appendChild(el("p", { cls:"bal-edit", text:"Editando el arqueo del " + fechaLarga(F.fecha) + (F.turno ? " · " + F.turno : "") }));
   function cambio(){ arqGuardarBorrador(); arqCuentas(); }
 
-  /* encabezado: fecha, turno, quién cuenta */
+  /* primer bloque: fecha, turno y totales para copiar a Fudo */
   var fecha = el("input", { cls:"bal-in", type:"date", value:F.fecha, "aria-label":"Fecha" });
   fecha.addEventListener("change", function(){ F.fecha = fecha.value; cambio(); });
   var turno = el("input", { cls:"bal-in", type:"text", value:F.turno, placeholder:"Turno (mañana, tarde…)", list:"arq-turnos", style:"width:40mm", "aria-label":"Turno" });
   turno.addEventListener("input", function(){ F.turno = turno.value; cambio(); });
-  var resp = el("input", { cls:"bal-in", type:"text", value:F.responsable, placeholder:"Quién cuenta", style:"width:40mm", "aria-label":"Quién cuenta" });
-  resp.addEventListener("input", function(){ F.responsable = resp.value; cambio(); });
   var dl = el("datalist", { id:"arq-turnos" }, el("option", { value:"Mañana" }), el("option", { value:"Tarde" }), el("option", { value:"Noche" }), el("option", { value:"Día completo" }));
-  var top = el("div", { cls:"bal-top" }, el("label", { text:"Fecha" }), fecha, turno, resp, dl);
+  var top = el("div", { cls:"bal-top" }, el("label", { text:"Fecha" }), fecha, turno, dl);
   if(F.id) top.appendChild(el("button", { cls:"btn ghost", type:"button", text:"Cancelar edición",
     onClick:function(){ ARQ.form = arqFormNuevo(); arqBorrarBorrador(); ARQ.msg = ""; render(); } }));
   block.appendChild(top);
+  function copia(id, nombre){
+    return el("button", { cls:"arq-cop", type:"button", id:id, "aria-label":"Copiar " + nombre, onClick:function(e){ arqCopiar(e.currentTarget); } },
+      el("span", { text:nombre }), el("b"), el("small", { text:"Copiar" }));
+  }
+  block.appendChild(el("div", { cls:"arq-cops" }, copia("arq-cop-ef", "Total efectivo"), copia("arq-cop-tar", "Total débito")));
+  block.appendChild(el("div", { cls:"arq-de", id:"arq-de" }));
 
   /* contador de billetes */
-  block.appendChild(el("h3", { cls:"bal-st", text:"Contador de billetes" }));
+  bloque("Efectivo");
   var tb = el("tbody");
   var tbl = el("table", { cls:"arq-tbl" },
     el("thead", {}, el("tr", {}, el("th", { text:"Valor" }), el("th", { cls:"num", text:"Cantidad" }), el("th", { cls:"num", text:"Total" }))), tb);
@@ -1802,11 +1843,6 @@ function arqFormEl(){
   tb.appendChild(el("tr", { cls:"tot" }, el("td", { text:"Efectivo contado" }), el("td"), el("td", { cls:"num", id:"arq-ef" })));
   block.appendChild(tbl);
 
-  /* tarjetas */
-  block.appendChild(el("h3", { cls:"bal-st", text:"Total por tarjeta" }));
-  var ttb = el("tbody");
-  var ttbl = el("table", { cls:"arq-tbl arq-tar" },
-    el("thead", {}, el("tr", {}, el("th", { text:"Tipo" }), el("th", { cls:"num", text:"Cobrado" }), el("th", { cls:"num", text:"Propina" }), el("th", { cls:"num", text:"Total" }), el("th"))), ttb);
   function monto(obj, key, label, col){
     var m = el("input", { cls:"bal-in m", type:"text", inputmode:"decimal", value:obj[key], placeholder:"0", enterkeyhint:"next", "data-col":col, "aria-label":label });
     m.addEventListener("focus", function(){ m.select(); });
@@ -1814,6 +1850,21 @@ function arqFormEl(){
     m.addEventListener("blur", function(){ if(String(m.value).trim() === ""){ obj[key] = ""; return; } m.value = montoTexto(montoDe(m.value)); obj[key] = m.value; cambio(); });
     return m;
   }
+  /* propina en efectivo */
+  var ptb = el("tbody");
+  ptb.appendChild(el("tr", {}, el("td", { text:"Propina en efectivo" }), el("td", { style:"width:34mm" }, monto(F, "propina_efectivo", "Propina en efectivo", "pef"))));
+  block.appendChild(el("table", { cls:"arq-tbl arq-pef" }, ptb));
+  var enCaja = el("input", { type:"checkbox" }); enCaja.checked = !!F.propina_en_caja;
+  enCaja.addEventListener("change", function(){ F.propina_en_caja = enCaja.checked; cambio(); });
+  block.appendChild(el("label", { style:"display:flex;gap:2mm;align-items:center;margin-top:2.4mm;font-size:9.5pt;color:var(--muted);cursor:pointer" },
+    enCaja, "La propina en efectivo está dentro del efectivo contado (se descuenta)"));
+
+
+  /* tarjetas */
+  bloque("Tarjetas");
+  var ttb = el("tbody");
+  var ttbl = el("table", { cls:"arq-tbl arq-tar" },
+    el("thead", {}, el("tr", {}, el("th", { text:"Tipo" }), el("th", { cls:"num", text:"Cobrado" }), el("th", { cls:"num", text:"Propina" }), el("th", { cls:"num", text:"Total" }), el("th"))), ttb);
   F.tarjetas.forEach(function(t, i){
     var tipo = el("input", { cls:"bal-in", type:"text", value:t.tipo, placeholder:"Tarjeta", enterkeyhint:"next", "data-col":"ttipo", "aria-label":"Tipo de tarjeta" });
     tipo.addEventListener("input", function(){ t.tipo = tipo.value; arqGuardarBorrador(); });
@@ -1828,32 +1879,45 @@ function arqFormEl(){
   block.appendChild(el("button", { cls:"bal-add", type:"button", text:"+ Tarjeta",
     onClick:function(){ F.tarjetas.push({ tipo:"", monto:"", propina:"" }); arqGuardarBorrador(); render(); } }));
 
-  /* propina en efectivo */
-  block.appendChild(el("h3", { cls:"bal-st", text:"Propina en efectivo" }));
-  var ptb = el("tbody");
-  ptb.appendChild(el("tr", {}, el("td", { text:"Propina en efectivo" }), el("td", { style:"width:34mm" }, monto(F, "propina_efectivo", "Propina en efectivo", "pef"))));
-  block.appendChild(el("table", { cls:"arq-tbl" }, ptb));
-  var enCaja = el("input", { type:"checkbox" }); enCaja.checked = !!F.propina_en_caja;
-  enCaja.addEventListener("change", function(){ F.propina_en_caja = enCaja.checked; cambio(); });
-  block.appendChild(el("label", { style:"display:flex;gap:2mm;align-items:center;margin-top:2.4mm;font-size:9.5pt;color:var(--muted);cursor:pointer" },
-    enCaja, "La propina en efectivo está dentro del efectivo contado (se descuenta)"));
-
-  block.appendChild(el("div", { cls:"bal-sum", style:"margin-top:4mm" }, el("span", { text:"Propina total (tarjetas + efectivo)" }), el("span", { id:"arq-prop" })));
+  bloque("Resumen");
+  var rtb = el("tbody");
+  [["Efectivo sin propina", "arq-r-ef"], ["Tarjetas sin propina", "arq-r-tar"], ["Propina total", "arq-prop"]].forEach(function(x){
+    rtb.appendChild(el("tr", {}, el("td", { text:x[0] }), el("td", { cls:"num", id:x[1] }))); });
+  block.appendChild(el("table", { cls:"arq-tbl arq-res" }, rtb));
 
   var g = el("button", { cls:"btn", type:"button", text: ARQ.guardando ? "Guardando…" : (F.id ? "Guardar cambios" : "Guardar arqueo"), onClick:arqGuardar });
   if(!ARQ.lista || ARQ.guardando) g.disabled = true;
   var limpiar = el("button", { cls:"btn ghost", type:"button", text:"Empezar de cero",
     onClick:function(){ if(!arqVacio(F) && !confirm("¿Borrar lo cargado y empezar un arqueo nuevo?")) return; ARQ.form = arqFormNuevo(); arqBorrarBorrador(); ARQ.msg = ""; render(); } });
-  block.appendChild(el("div", { cls:"bal-save" }, el("span", { cls:"bal-msg" + (ARQ.msgErr ? " err" : ""), text:ARQ.msg }), limpiar, g));
-  block.addEventListener("keydown", arqEnter);
+  form.appendChild(el("div", { cls:"bal-save" }, el("span", { cls:"bal-msg" + (ARQ.msgErr ? " err" : ""), text:ARQ.msg }), limpiar, g));
+  form.addEventListener("keydown", arqEnter);
   setTimeout(arqCuentas, 0);
-  return block;
+  return form;
+}
+/* totales sin propina para pegar en Fudo: lo que se está cargando; si el formulario está vacío, lo guardado de esa fecha (o lo último que se guardó) */
+function arqParaCopiar(){
+  var F = ARQ.form;
+  function suma(l){ return l.reduce(function(o, a){ var t = arqTot(a); return { ef:o.ef + t.efVentas, tar:o.tar + t.tar }; }, { ef:0, tar:0 }); }
+  if(F.id || !arqVacio(F)) return Object.assign(suma([F]), { de:"" });
+  function del(f){ return (ARQ.lista || []).filter(function(a){ return String(a.fecha).slice(0,10) === f; }); }
+  var f = del(F.fecha).length ? F.fecha : ARQ.ultima, l = f ? del(f) : [];
+  return Object.assign(suma(l), { de: l.length ? "Guardado del " + fechaLarga(f) : "" });
+}
+function arqNum(n){ n = Math.round(n * 100) / 100; return (n % 1 ? n.toFixed(2) : String(n)).replace(".", ","); }
+async function arqCopiar(b){
+  var v = b.getAttribute("data-v") || "0", ok = false;
+  try{ await navigator.clipboard.writeText(v); ok = true; }
+  catch(e){
+    var t = el("textarea", { style:"position:fixed;opacity:0" }); t.value = v; document.body.appendChild(t); t.select();
+    try{ ok = document.execCommand("copy"); }catch(x){} t.remove();
+  }
+  toast(ok ? "Copiado: " + v : "No se pudo copiar");
 }
 
 /* Como una planilla: Enter o ↓ = fila de abajo en la misma columna, ↑ = fila de arriba,
    ← → = celda de al lado en la misma fila (cuando el texto está todo marcado o el cursor está en el borde).
-   Con Enter, al terminar una columna sigue con la próxima: billetes → cobrado → propina tarjeta → propina efectivo. */
-var ARQ_COLS = ["cnt", "tcob", "tprop", "pef"];
+   Con Enter, al terminar una columna sigue con la próxima: billetes → propina en efectivo → cobrado → propina tarjeta. */
+var ARQ_COLS = ["cnt", "pef", "tcob", "tprop"];
 function arqIr(x){ if(!x) return false; x.focus(); try{ x.select(); }catch(er){} x.scrollIntoView({ block:"nearest" }); return true; }
 function arqEnter(e){
   if(e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
@@ -1871,10 +1935,10 @@ function arqEnter(e){
     var baja = e.key === "ArrowDown";
     var dest = misma[pos + (baja ? 1 : -1)];
     if(!dest){
-      // pasar de una sección a la otra: billetes ↔ tarjetas ↔ propina en efectivo
+      // pasar de una sección a la otra: billetes ↔ propina en efectivo ↔ tarjetas
       var q = function(c, ultimo){ var l = blk.querySelectorAll('input[data-col="' + c + '"]'); return l.length ? l[ultimo ? l.length - 1 : 0] : null; };
-      if(baja) dest = col === "cnt" ? q("tcob") : (col === "pef" ? null : q("pef"));
-      else dest = col === "cnt" ? null : (col === "pef" ? q("tcob", true) : q("cnt", true));
+      if(baja) dest = col === "cnt" ? q("pef") : (col === "pef" ? q("tcob") : null);
+      else dest = col === "cnt" ? null : (col === "pef" ? q("cnt", true) : q("pef"));
     }
     arqIr(dest);
   } else if(e.key === "ArrowLeft" || e.key === "ArrowRight"){
@@ -1896,7 +1960,10 @@ function arqCuentas(){
   document.querySelectorAll(".arq-net").forEach(function(td){
     var x = F.tarjetas[+td.getAttribute("data-i")]; td.textContent = x ? plata(montoDe(x.monto) - montoDe(x.propina)) : "";
   });
-  $("arq-prop").textContent = plata(t.prop);
+  $("arq-prop").textContent = plata(t.prop); $("arq-r-ef").textContent = plata(t.efVentas); $("arq-r-tar").textContent = plata(t.tar);
+  var c = arqParaCopiar();
+  [["arq-cop-ef", c.ef], ["arq-cop-tar", c.tar]].forEach(function(x){ var b = $(x[0]); b.setAttribute("data-v", arqNum(x[1])); b.querySelector("b").textContent = plata(x[1]); });
+  $("arq-de").textContent = c.de;
 }
 
 async function arqGuardar(){
@@ -1920,7 +1987,7 @@ async function arqGuardar(){
     if(F.id) await fluReq("PATCH", "arqueos", "id=eq." + F.id, cuerpo);
     else await fluReq("POST", "arqueos", "", cuerpo);
     await loadArqueos();
-    ARQ.form = arqFormNuevo(); arqBorrarBorrador();
+    ARQ.ultima = F.fecha; ARQ.form = arqFormNuevo(); arqBorrarBorrador();
     ARQ.msg = "✓ Arqueo guardado"; ARQ.msgErr = false; toast("Arqueo guardado");
   }catch(e){ ARQ.msg = "No se pudo guardar (" + e.message + "). Lo cargado sigue acá."; ARQ.msgErr = true; }
   ARQ.guardando = false; render();
@@ -1936,36 +2003,34 @@ async function arqBorrar(a){
   }catch(e){ toast("No se pudo borrar (" + e.message + ")"); }
 }
 
-function sumarDias(iso, n){ return restarDias(iso, -n); }
-function arqLunes(iso){ var d = new Date(iso + "T12:00:00Z"); return restarDias(iso, (d.getUTCDay() + 6) % 7); }
+/* registro: una sola tabla (lo más nuevo arriba) con filtro por fechas. Montos sin propina, igual que los botones de copiar */
 function arqHist(lista){
-  var wrap = el("div", { cls:"list bal-hist" });
-  if(!lista.length){ wrap.appendChild(el("div", { cls:"empty", text:"Sin arqueos todavía." })); return wrap; }
-  /* por semana (lunes a domingo): la propina se suma por semana y se reparte por día */
-  var semAct = null;
-  lista = lista.slice().sort(function(x, y){ return String(y.fecha).slice(0,10) < String(x.fecha).slice(0,10) ? -1 : String(y.fecha).slice(0,10) > String(x.fecha).slice(0,10) ? 1 : 0; });
+  var R = ARQ.filtro, caja = el("div");
+  function campo(k, nom){
+    var i = el("input", { cls:"bal-in", type:"date", value:R[k], "aria-label":nom + " (registro)" });
+    i.addEventListener("change", function(){ R[k] = i.value; pintar(); });
+    return el("label", {}, el("span", { text:nom }), i);
+  }
+  var limpiar = el("button", { cls:"btn ghost", type:"button", text:"Todas", onClick:function(){ R.desde = R.hasta = ""; render(); } });
+  caja.appendChild(el("div", { cls:"arq-filtro" }, campo("desde", "Desde"), campo("hasta", "Hasta"), limpiar));
+  var tabla = el("div"); caja.appendChild(tabla);
+  function pintar(){
+    limpiar.style.visibility = R.desde || R.hasta ? "" : "hidden";
+    tabla.innerHTML = ""; tabla.appendChild(arqTabla(lista.filter(function(a){ var f = String(a.fecha).slice(0,10); return (!R.desde || f >= R.desde) && (!R.hasta || f <= R.hasta); }), !lista.length));
+  }
+  pintar();
+  return caja;
+}
+function arqTabla(lista, nunca){
+  var wrap = el("div", { cls:"arq-reg" });
+  wrap.appendChild(el("div", { cls:"arq-f cab" }, el("span", { text:"Fecha" }), el("span", { text:"Efectivo" }), el("span", { text:"Tarjeta" }), el("span", { text:"Propina" })));
+  if(!lista.length){ wrap.appendChild(el("div", { cls:"empty", text: nunca ? "Sin arqueos todavía." : "No hay arqueos en esas fechas." })); return wrap; }
+  lista = lista.slice().sort(function(x, y){ var a = String(x.fecha).slice(0,10), b = String(y.fecha).slice(0,10); return b < a ? -1 : b > a ? 1 : 0; });
   lista.forEach(function(a){
-    var t = arqTot(a);
-    var lun = arqLunes(String(a.fecha).slice(0,10));
-    if(lun !== semAct){
-      semAct = lun;
-      var deSem = lista.filter(function(x){ return arqLunes(String(x.fecha).slice(0,10)) === lun; });
-      var tot = 0, dias = {};
-      deSem.forEach(function(x){ tot += arqTot(x).prop; dias[String(x.fecha).slice(0,10)] = 1; });
-      var nd = Object.keys(dias).length;
-      wrap.appendChild(el("div", { cls:"arq-sem" },
-        el("div", {}, el("b", { text:"Semana " + ddmm(lun) + " – " + ddmm(sumarDias(lun, 6)) }),
-          el("span", { text: nd + (nd === 1 ? " día" : " días") + " · " + plata(nd ? tot / nd : 0) + " por día" })),
-        el("div", { cls:"arq-sem-v" }, el("span", { text:"Propina" }), el("b", { text:plata(tot) }))));
-    }
-    var row = el("button", { cls:"regrow", type:"button", "aria-expanded":String(!!ARQ.open[a.id]) },
-      el("div", { cls:"rd" },
-        el("div", { cls:"rf", text:diaCorto(String(a.fecha).slice(0,10)) + " " + fechaLarga(a.fecha) + (a.turno ? " · " + a.turno : "") }),
-        el("div", { cls:"rt", text:"Efectivo " + plata(t.ef) + " · tarjetas " + plata(t.tar) + (a.responsable ? " · " + a.responsable : "") })),
-      el("div", { cls:"chips" }, el("div", { text:"Propina " + plata(t.prop) })),
-      el("span", { cls:"chev", text: ARQ.open[a.id] ? "▾" : "›" }));
-    row.addEventListener("click", function(){ ARQ.open[a.id] = !ARQ.open[a.id]; render(); });
-    wrap.appendChild(row);
+    var t = arqTot(a), f = String(a.fecha).slice(0,10), otro = f.slice(0,4) !== hoyISO().slice(0,4);
+    wrap.appendChild(el("button", { cls:"arq-f" + (ARQ.open[a.id] ? " open" : ""), type:"button", "aria-expanded":String(!!ARQ.open[a.id]), onClick:function(){ ARQ.open[a.id] = !ARQ.open[a.id]; render(); } },
+      el("span", {}, el("b", { text:diaCorto(f) + " " + ddmm(f) + (otro ? "/" + f.slice(2,4) : "") }), a.turno ? el("small", { text:a.turno }) : null),
+      el("span", { text:montoTexto(t.efVentas) }), el("span", { text:montoTexto(t.tar) }), el("span", { text:montoTexto(t.prop) })));
     if(!ARQ.open[a.id]) return;
     var det = el("div", { cls:"bal-det arq-det" });
     var tb = el("table");
