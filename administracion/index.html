@@ -393,11 +393,62 @@
     .arq-tbl{font-size:9.5pt} .arq-cnt .bal-in{width:20mm}
     .arq-tar .bal-in.m{min-width:0;width:18mm} .arq-tar td{padding:1mm .6mm} .arq-tar td:first-child .bal-in{min-width:27mm}
   }
+  /* ===== BARRA DE ABAJO — igual en Tareas, Stock, Guías y Administración (si cambia, cambiar en las 4) ===== */
+  .barra{ position:fixed; left:0; right:0; bottom:0; z-index:15; display:none; justify-content:center; background:#fff; border-top:1px solid #d5ccb9; padding-bottom:env(safe-area-inset-bottom); }
+  .con-barra .barra{ display:flex; }
+  .con-barra body{ padding-bottom:calc(env(safe-area-inset-bottom) + 90px); }
+  .con-barra .toast{ bottom:calc(env(safe-area-inset-bottom) + 78px); }
+  @media print{ .con-barra .barra{ display:none; } }
+  .barra a{ flex:1; max-width:160px; height:58px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; color:#6b6459; text-decoration:none; font:600 11px/1 Archivo,sans-serif; border-top:1mm solid transparent; margin-top:-1px; }
+  .barra a.on{ color:#1f4e96; border-top-color:#1f4e96; }
+  .barra a, .mant{ -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; touch-action:manipulation; }
+  .cfgscrim{ position:fixed; inset:0; z-index:60; }
+  .cfgbub{ position:fixed; z-index:61; width:52px; height:52px; display:grid; place-items:center; border:0; border-radius:2mm; background:#1f4e96; color:#fff; font-size:26px; line-height:1; cursor:pointer; box-shadow:0 8px 22px -6px rgba(28,26,23,.6); }
+  .cfgbub::after{ content:""; position:absolute; bottom:-6px; left:calc(50% - 6px); width:12px; height:12px; background:#1f4e96; transform:rotate(45deg); }
+  .barra svg{ width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 </style>
 </head>
 <body>
+<script>document.documentElement.classList.add("con-barra");</script>
+<nav class="barra" aria-label="Secciones">
+  <a href="../protocolos/" data-cfg="../protocolos/#ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3 8-8M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg>Tareas</a>
+  <a href="../pedidos/" data-cfg="../pedidos/#ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/></svg>Stock</a>
+  <a href="../guias/" data-cfg="../guias/#ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1-2-2zM4 19a2 2 0 0 1 2-2h14"/></svg>Guías</a>
+  <a href="./" class="on" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Administración</a>
+</nav>
+<script>
+/* MANTENER APRETADO (medio segundo) = aparece ⚙ arriba; tocarla abre la configuración. Solo con el rol Administración en "Estoy como". */
+function mantener(nodo, abrir){
+  var t = null, x = 0, y = 0, disparo = false;
+  function admin(){ try{ return (JSON.parse(localStorage.getItem("protocolos:yo")) || []).indexOf("administracion") >= 0; }catch(e){ return false; } }
+  function fin(){ clearTimeout(t); window.removeEventListener("pointerup", fin); window.removeEventListener("pointercancel", fin); window.removeEventListener("pointermove", mov); }
+  function mov(e){ if(Math.abs(e.clientX - x) > 10 || Math.abs(e.clientY - y) > 10) fin(); }
+  function burbuja(){
+    var c = nodo.getBoundingClientRect(), f = document.createElement("div"), b = document.createElement("button");
+    function cerrar(){ f.remove(); b.remove(); }
+    f.className = "cfgscrim"; b.className = "cfgbub"; b.type = "button"; b.textContent = "⚙︎"; b.setAttribute("aria-label", "Configurar");
+    b.style.left = Math.min(Math.max(8, c.left + c.width/2 - 26), window.innerWidth - 60) + "px";
+    b.style.top = Math.max(8, c.top - 48) + "px";
+    f.addEventListener("pointerdown", function(e){ e.preventDefault(); setTimeout(cerrar, 0); });
+    b.addEventListener("click", function(){ cerrar(); abrir(); });
+    document.body.append(f, b);
+  }
+  nodo.classList.add("mant"); nodo.draggable = false;
+  nodo.addEventListener("pointerdown", function(e){
+    disparo = false; if(e.button || !admin()) return;
+    fin(); x = e.clientX; y = e.clientY;
+    t = setTimeout(function(){ fin(); disparo = true; if(navigator.vibrate) try{ navigator.vibrate(30); }catch(e){} burbuja(); }, 500);
+    window.addEventListener("pointerup", fin); window.addEventListener("pointercancel", fin); window.addEventListener("pointermove", mov);
+  });
+  nodo.addEventListener("click", function(e){ if(disparo){ disparo = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  nodo.addEventListener("contextmenu", function(e){ if(admin()) e.preventDefault(); });
+  return nodo;
+}
+document.querySelectorAll(".barra a[data-cfg]").forEach(function(a){
+  mantener(a, function(){ var u = new URL(a.dataset.cfg, location.href), igual = u.pathname === location.pathname; location.href = u.href; if(igual) location.reload(); });
+});
+</script>
 <div class="wrap">
-  <a class="home-link" href="../">← Inicio</a>
   <header class="top">
     <h1>Administración</h1>
     <span class="sub">Balance, arqueo y cierre de mes</span>

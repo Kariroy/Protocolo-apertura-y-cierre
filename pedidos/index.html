@@ -373,9 +373,58 @@ body.rowdrag, body.rowdrag *{ cursor:grabbing !important; user-select:none !impo
 .palette{display:flex;flex-wrap:wrap;gap:8px;padding:6px 12px 10px 40px}
 .palette .pcol{width:26px;height:26px;border-radius:50%;border:1px solid rgba(28,26,23,.2);cursor:pointer;padding:0;font-size:12px;color:var(--ink-soft);background:#fff}
 .palette .pcol.on{outline:2px solid var(--green);outline-offset:2px}
+  /* ===== BARRA DE ABAJO — igual en Tareas, Stock, Guías y Administración (si cambia, cambiar en las 4) ===== */
+  .barra{ position:fixed; left:0; right:0; bottom:0; z-index:15; display:none; justify-content:center; background:#fff; border-top:1px solid #d5ccb9; padding-bottom:env(safe-area-inset-bottom); }
+  .con-barra .barra{ display:flex; }
+  .con-barra .app{ padding-bottom:calc(env(safe-area-inset-bottom) + 74px); }
+  .barra a{ flex:1; max-width:160px; height:58px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; color:#6b6459; text-decoration:none; font:600 11px/1 Archivo,sans-serif; border-top:1mm solid transparent; margin-top:-1px; }
+  .barra a.on{ color:#1f4e96; border-top-color:#1f4e96; }
+  .barra a, .mant{ -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; touch-action:manipulation; }
+  .cfgscrim{ position:fixed; inset:0; z-index:60; }
+  .cfgbub{ position:fixed; z-index:61; width:52px; height:52px; display:grid; place-items:center; border:0; border-radius:2mm; background:#1f4e96; color:#fff; font-size:26px; line-height:1; cursor:pointer; box-shadow:0 8px 22px -6px rgba(28,26,23,.6); }
+  .cfgbub::after{ content:""; position:absolute; bottom:-6px; left:calc(50% - 6px); width:12px; height:12px; background:#1f4e96; transform:rotate(45deg); }
+  .barra svg{ width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 </style>
 </head>
 <body>
+<nav class="barra" aria-label="Secciones">
+  <a href="../protocolos/" data-cfg="../protocolos/#ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3 8-8M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg>Tareas</a>
+  <a href="./" class="on" aria-current="page" data-cfg="../pedidos/#ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/></svg>Stock</a>
+  <a href="../guias/" data-cfg="../guias/#ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1-2-2zM4 19a2 2 0 0 1 2-2h14"/></svg>Guías</a>
+  <a href="../administracion/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Administración</a>
+</nav>
+<script>
+/* MANTENER APRETADO (medio segundo) = aparece ⚙ arriba; tocarla abre la configuración. Solo con el rol Administración en "Estoy como". */
+function mantener(nodo, abrir){
+  var t = null, x = 0, y = 0, disparo = false;
+  function admin(){ try{ return (JSON.parse(localStorage.getItem("protocolos:yo")) || []).indexOf("administracion") >= 0; }catch(e){ return false; } }
+  function fin(){ clearTimeout(t); window.removeEventListener("pointerup", fin); window.removeEventListener("pointercancel", fin); window.removeEventListener("pointermove", mov); }
+  function mov(e){ if(Math.abs(e.clientX - x) > 10 || Math.abs(e.clientY - y) > 10) fin(); }
+  function burbuja(){
+    var c = nodo.getBoundingClientRect(), f = document.createElement("div"), b = document.createElement("button");
+    function cerrar(){ f.remove(); b.remove(); }
+    f.className = "cfgscrim"; b.className = "cfgbub"; b.type = "button"; b.textContent = "⚙︎"; b.setAttribute("aria-label", "Configurar");
+    b.style.left = Math.min(Math.max(8, c.left + c.width/2 - 26), window.innerWidth - 60) + "px";
+    b.style.top = Math.max(8, c.top - 48) + "px";
+    f.addEventListener("pointerdown", function(e){ e.preventDefault(); setTimeout(cerrar, 0); });
+    b.addEventListener("click", function(){ cerrar(); abrir(); });
+    document.body.append(f, b);
+  }
+  nodo.classList.add("mant"); nodo.draggable = false;
+  nodo.addEventListener("pointerdown", function(e){
+    disparo = false; if(e.button || !admin()) return;
+    fin(); x = e.clientX; y = e.clientY;
+    t = setTimeout(function(){ fin(); disparo = true; if(navigator.vibrate) try{ navigator.vibrate(30); }catch(e){} burbuja(); }, 500);
+    window.addEventListener("pointerup", fin); window.addEventListener("pointercancel", fin); window.addEventListener("pointermove", mov);
+  });
+  nodo.addEventListener("click", function(e){ if(disparo){ disparo = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  nodo.addEventListener("contextmenu", function(e){ if(admin()) e.preventDefault(); });
+  return nodo;
+}
+document.querySelectorAll(".barra a[data-cfg]").forEach(function(a){
+  mantener(a, function(){ var u = new URL(a.dataset.cfg, location.href), igual = u.pathname === location.pathname; location.href = u.href; if(igual) location.reload(); });
+});
+</script>
 <div class="app">
   <header>
     <button class="iconbtn" id="back" title="Volver" aria-label="Volver">&#8592;</button>
@@ -804,6 +853,8 @@ async function loadRegistroItems(reg){
 const SCREENS=["home","count","save","reglist","regview","config","hped","hpedlist"];
 function show(scr){ closePopovers(); SCREENS.forEach(s=>$(s).classList.add("hidden")); $(scr).classList.remove("hidden");
   $("home-icons").style.display = (scr==="home")?"flex":"none";
+  $("back").style.display = (scr==="home")?"none":"";
+  document.documentElement.classList.toggle("con-barra", scr==="home");
   if(scr==="home"){ $("phase").textContent="Stock"; $("counter").innerHTML="&nbsp;"; }
   $("progbar").classList.add("hidden");
   // Hacer stock queda angosto también en compu (3 columnas: estirada, Ítem se come la pantalla)
@@ -1247,9 +1298,13 @@ let CFG_ROWS=[], CFG_FILTERS={}, CFG_MSG="", _pendingFocus=null, CFG_CAT_COLORS=
 function showConfig(){
   show("config"); $("phase").textContent="Configuración"; $("counter").innerHTML="&nbsp;";
   $("pinpad").classList.remove("hidden"); $("cfg-body").classList.add("hidden"); $("cfg-body").innerHTML="";
-  $("pin").value=""; setTimeout(()=>$("pin").focus(),60);
+  $("pin").value="";
+  if(pinOk()){ openCfg(); return; }
+  setTimeout(()=>$("pin").focus(),60);
 }
-function pinTry(){ if($("pin").value===ADMIN_PIN){ openCfg(); } else { toast("PIN incorrecto"); $("pin").value=""; } }
+/* el PIN vale 10 minutos y se comparte con Tareas y Mise */
+function pinOk(){ try{ return Date.now()-(+sessionStorage.getItem("protocolos:pin-ok")||0) < 600000; }catch(e){ return false; } }
+function pinTry(){ if($("pin").value===ADMIN_PIN){ try{ sessionStorage.setItem("protocolos:pin-ok",String(Date.now())); }catch(e){} openCfg(); } else { toast("PIN incorrecto"); $("pin").value=""; } }
 function openCfg(){
   $("pinpad").classList.add("hidden"); $("cfg-body").classList.remove("hidden");
   CFG_ROWS = items.map(it=>({ categoria:it.categoria||"", proveedor:it.proveedor||"", item:it.item||"",
@@ -1593,7 +1648,6 @@ function goBack(){
   if(cur==="reglist"){ show("home"); return; }
   if(cur==="regview"){ showRegList(); return; }
   if(cur==="config"){ show("home"); return; }
-  location.href="../";   // desde el inicio de la app: volver al hub
 }
 
 /* ---------- eventos ---------- */
@@ -1637,6 +1691,7 @@ async function boot(){
   await loadItems();
   if(SB_ON && offline){ $("home-notice").classList.remove("hidden");
     $("home-notice").textContent="No se pudo conectar con Supabase. Estás usando la lista por defecto; los cambios y registros no se guardan hasta que haya conexión."; }
+  if(location.hash==="#ajustes"){ history.replaceState(null,"",location.pathname); showConfig(); }
 }
 boot();
 </script>

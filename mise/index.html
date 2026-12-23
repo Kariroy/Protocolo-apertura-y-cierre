@@ -311,13 +311,6 @@ const COLUMNS = [
   { key:"descripcion", label:"Descripción", type:"text" }   // cuándo hace falta / cuánto (opcional)
 ];
 
-const TAREAS_TABLE = "mise_tareas";   // tareas del día (limpieza, semanales, etc.)
-const DIAS = ["Todos los días","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado","Domingo"];
-const COLUMNS_TAREAS = [
-  { key:"cat", label:"Categoría", type:"select", emptyDefault:"Sin categoría" },
-  { key:"txt", label:"Tarea",     type:"text",   required:true },
-  { key:"dia", label:"Día",       type:"select", options:DIAS, emptyDefault:"Todos los días" }
-];
 /* ============================================================ */
 
 /* ================= DATOS POR DEFECTO =================
@@ -349,15 +342,6 @@ const DATA = [
 ];
 
 /* Tareas del día por defecto (se siembran en Supabase la primera vez; editables desde ⚙) */
-const TAREAS_DEFAULT = [
-  { cat:"Limpieza", txt:"Limpiar máquina de café", dia:"Todos los días" },
-  { cat:"Limpieza", txt:"Limpiar mostrador y vitrina", dia:"Todos los días" },
-  { cat:"Limpieza", txt:"Limpiar baño", dia:"Todos los días" },
-  { cat:"Limpieza", txt:"Limpiar heladera", dia:"Lunes" },
-  { cat:"Limpieza", txt:"Limpieza profunda de piso", dia:"Miércoles" },
-  { cat:"Mantenimiento", txt:"Descalcificar cafetera", dia:"Viernes" },
-  { cat:"Depósito", txt:"Ordenar y revisar depósito", dia:"Sábado" }
-];
 /* ==================================================== */
 
 /* ---- color por categoría (para teñir la tarjeta) ---- */
@@ -529,15 +513,7 @@ async function publishList(){
     if(!isRealList(rows)){
       const pend = rows;   // tareas de hoy cargadas antes: quedan y se suman al final
       const prodRows = prod.map((t,i)=>({ cat:t.cat, txt:t.txt, comment:t.comment||null, done:false, position:i }));
-      // tareas del día de hoy (o "Todos los días"), al final
-      let dailyRows=[];
-      try{
-        const today=todayName();
-        const dt=await loadTareas();
-        dailyRows = dt.filter(t=> t.dia==="Todos los días" || t.dia===today)
-                      .map((t,i)=>({ cat:t.cat||"Tareas del día", txt:t.txt, comment:null, done:false, position:prodRows.length+i }));
-      }catch(e){}
-      const payload = prodRows.concat(dailyRows);
+      const payload = prodRows;   // las tareas fijas (limpieza…) están en Tareas del día (025)
       if(payload.length===0 && pend.length===0){   // todo listo: se anota igual que el chequeo de hoy está hecho
         const { error } = await sb.from("mise_registros").upsert({ fecha:hoyISO(), prod_total:0, prod_hechas:0, tareas_total:0, tareas_hechas:0, items:[], updated_at:new Date().toISOString() });
         if(error) throw error;
@@ -577,40 +553,6 @@ async function seedItems(){
   const { error } = await sb.from(ITEMS_TABLE).insert(rows);
   if(error) throw error;
 }
-async function restoreDefaults(){
-  if(sb){
-    try{
-      await sb.from(ITEMS_TABLE).delete().gte("id", 0);
-      await seedItems();
-      const items = await fetchItems();
-      setDeck(buildDeckFromRows(items));
-    }catch(e){ return { ok:false, msg:"No se pudo restaurar." }; }
-  } else {
-    setDeck(buildDeckFromData(DATA));
-  }
-  return { ok:true };
-}
-
-/* ---- Supabase: tareas del día ---- */
-let LOCAL_TAREAS = [];   // respaldo local (sin Supabase)
-async function fetchTable(table){
-  const { data, error } = await sb.from(table).select("*").order("position",{ascending:true});
-  if(error) throw error;
-  return data || [];
-}
-function tareasDefaultRows(){ return TAREAS_DEFAULT.map((t,i)=>({ cat:t.cat, txt:t.txt, dia:t.dia, position:i })); }
-async function seedTareas(){ const { error } = await sb.from(TAREAS_TABLE).insert(tareasDefaultRows()); if(error) throw error; }
-async function loadTareas(){
-  if(sb){
-    try{
-      let t = await fetchTable(TAREAS_TABLE);
-      if(t.length===0){ await seedTareas(); t = await fetchTable(TAREAS_TABLE); }
-      return t;
-    }catch(e){ return tareasDefaultRows(); }
-  }
-  return LOCAL_TAREAS.length ? LOCAL_TAREAS : tareasDefaultRows();
-}
-function todayName(){ return ["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"][new Date().getDay()]; }
 
 /* guarda un dataset (según las columnas de la pestaña) en su tabla */
 async function saveDataset(tab, rows){
@@ -640,16 +582,7 @@ async function saveDataset(tab, rows){
     }catch(e){ return { ok:false, msg:"No se pudo guardar en Supabase." }; }
   } else {
     if(tab.id==="items") setDeck(buildDeckFromRows(cleanSorted));
-    else LOCAL_TAREAS = cleanSorted.slice();
   }
-  return { ok:true };
-}
-async function restoreDataset(tab){
-  if(tab.id==="items") return await restoreDefaults();
-  if(sb){
-    try{ await sb.from(TAREAS_TABLE).delete().gte("id", 0); await seedTareas(); }
-    catch(e){ return { ok:false, msg:"No se pudo restaurar." }; }
-  } else { LOCAL_TAREAS = tareasDefaultRows(); }
   return { ok:true };
 }
 
@@ -731,10 +664,10 @@ function render(){
 /* ---------- HOME ---------- */
 /* ---------- PIN ---------- */
 /* Los ajustes se abren desde Tareas → ⚙ (mise/#ajustes) y al salir se vuelve ahí. El PIN dura 10 minutos (misma marca que Tareas). */
-const AJUSTES = location.hash==="#ajustes";
+const AJUSTES = location.hash.indexOf("#ajustes")===0;   // "#ajustes-inicio" = se entró manteniendo apretada la tarjeta
 function pinOk(){ try{ return Date.now() - (+sessionStorage.getItem("protocolos:pin-ok")||0) < 600000; }catch(e){ return false; } }
 function openPin(){ _pinErr=""; state="pin"; render(); }
-function exitCfg(){ location.href="../protocolos/#ajustes"; }
+function exitCfg(){ location.href="../protocolos/"+(location.hash==="#ajustes" ? "#ajustes" : ""); }
 function pin(w){
   w.className="wrap pin";
   const inp=el("input",{type:"password",inputmode:"numeric",autocomplete:"off",maxlength:"12",placeholder:"••••"});
@@ -768,11 +701,10 @@ let CFG_MSG = "";
 let _tblTop = false;        // tras agregar una fila: mostrar la tabla desde arriba
 let _pendingFocus = null;   // {idx,key} para enfocar tras re-render
 let CFG_TAB = "items";
-let CFG_ROWS_BY = { items:[], tareas:[] };
-let CFG_FILTERS_BY = { items:{}, tareas:{} };
+let CFG_ROWS_BY = { items:[] };
+let CFG_FILTERS_BY = { items:{} };
 const CFG_TABS = [
-  { id:"items",  label:"Ítems del chequeo", table:ITEMS_TABLE,  columns:COLUMNS },
-  { id:"tareas", label:"Tareas del día",  table:TAREAS_TABLE, columns:COLUMNS_TAREAS }
+  { id:"items",  label:"Ítems del chequeo", table:ITEMS_TABLE,  columns:COLUMNS }
 ];
 function tabDef(id){ return CFG_TABS.find(t=>t.id===id); }
 function useTab(id){
@@ -784,17 +716,10 @@ function useTab(id){
 
 async function enterConfig(){
   CFG_MSG="";
-  CFG_ROWS_BY = { items: DECK.map(d=>({ cat:d.cat||"", txt:d.txt||"", ctx:d.ctx||"", descripcion:d.desc||"" })), tareas: [] };
-  CFG_FILTERS_BY = { items:{}, tareas:{} };
+  CFG_ROWS_BY = { items: DECK.map(d=>({ cat:d.cat||"", txt:d.txt||"", ctx:d.ctx||"", descripcion:d.desc||"" })) };
+  CFG_FILTERS_BY = { items:{} };
   useTab("items");
   state="config"; render();
-  try{
-    const t = await loadTareas();
-    CFG_ROWS_BY.tareas = t.slice().sort((a,b)=>(a.position||0)-(b.position||0))
-      .map(r=>({ cat:r.cat||"", txt:r.txt||"", dia:r.dia||"Todos los días" }));
-    if(CFG_TAB==="tareas") CFG_ROWS = CFG_ROWS_BY.tareas;
-    if(state==="config") render();
-  }catch(e){}
 }
 
 function cfgVal(r,key){ return (r[key]==null?"":String(r[key])).trim(); }
@@ -913,16 +838,7 @@ function openRowMenu(idx, anchor){
 
 function config(w){
   w.className="wrap cfg";
-  const tabsRow=el("div",{cls:"cfg-tabs"});
-  CFG_TABS.forEach(t=>{
-    const b=el("button",{cls:"cfg-tab"+(t.id===CFG_TAB?" on":""),text:t.label});
-    b.addEventListener("click",()=>{ if(CFG_TAB!==t.id){ useTab(t.id); CFG_MSG=""; render(); } });
-    tabsRow.appendChild(b);
-  });
-  const head=el("div",{cls:"head"},
-    el("h2",{text:"Configuración"}),
-    tabsRow
-  );
+  const head=el("div",{cls:"head"}, el("h2",{text:"Mise and Please"}));
 
   // tabla
   const table=el("table",{cls:"grid"});
@@ -1013,17 +929,8 @@ function config(w){
 
 /* recarga las filas de la pestaña activa desde su fuente (tras guardar/restaurar) */
 async function reloadCurTab(){
-  if(CFG_TAB==="items"){
-    CFG_ROWS_BY.items = DECK.map(d=>({ cat:d.cat||"", txt:d.txt||"", ctx:d.ctx||"", descripcion:d.desc||"" }));
-    CFG_ROWS = CFG_ROWS_BY.items;
-  } else {
-    try{
-      const t = await loadTareas();
-      CFG_ROWS_BY.tareas = t.slice().sort((a,b)=>(a.position||0)-(b.position||0))
-        .map(r=>({ cat:r.cat||"", txt:r.txt||"", dia:r.dia||"Todos los días" }));
-      CFG_ROWS = CFG_ROWS_BY.tareas;
-    }catch(e){}
-  }
+  CFG_ROWS_BY.items = DECK.map(d=>({ cat:d.cat||"", txt:d.txt||"", ctx:d.ctx||"", descripcion:d.desc||"" }));
+  CFG_ROWS = CFG_ROWS_BY.items;
 }
 
 /* popover genérico anclado a un elemento (compartido) */
