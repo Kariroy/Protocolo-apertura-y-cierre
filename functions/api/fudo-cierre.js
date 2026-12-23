@@ -2,9 +2,10 @@
 // Trae de la API de Fudo las ventas cerradas y los gastos del mes (por categoría › subcategoría)
 // para el Cierre de mes de Administración. Las claves viven como secretos del proyecto en Cloudflare
 // (FUDO_API_KEY, FUDO_API_SECRET): nunca llegan al navegador.
-// Acceso: header "X-Admin-Pass" con la contraseña de Administración (se compara su SHA-256).
+// Acceso: header Authorization con la sesión de Google (Supabase); tiene que tener rol administracion en la tabla accesos.
 
-const ADMIN_PASS_SHA256 = "8aeb0ca116b3bb3e2bdce9129d9d17b7035337597de5c9e693a5e3fc20cb5568";
+const SUPABASE_URL = "https://mohfvdagkqpkeutcbauu.supabase.co";
+const SUPABASE_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1vaGZ2ZGFna3Fwa2V1dGNiYXV1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk4NTU5NzMsImV4cCI6MjEwNTQzMTk3M30.KKfVxaBjPfvg7XVfqZlIQW0coXj_kWyKxfUomlN7VWg";
 const API = "https://api.fu.do/v1alpha1";
 const PAGE = 500;
 
@@ -15,9 +16,16 @@ function json(obj, status = 200) {
   });
 }
 
-async function sha256(txt) {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(txt));
-  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+// rol de quien llama, según la base (null = sin acceso)
+async function rolDe(request) {
+  const auth = request.headers.get("Authorization") || "";
+  if (!/^Bearer .+/.test(auth)) return null;
+  const r = await fetch(SUPABASE_URL + "/rest/v1/rpc/mi_acceso", {
+    method: "POST",
+    headers: { apikey: SUPABASE_ANON, Authorization: auth, "Content-Type": "application/json" },
+    body: "{}",
+  });
+  return r.ok ? r.json() : null;
 }
 
 async function token(env) {
@@ -71,8 +79,7 @@ function rangoMes(mes) {
 }
 
 export async function onRequestGet({ request, env }) {
-  const pass = request.headers.get("X-Admin-Pass") || "";
-  if (!pass || (await sha256(pass)) !== ADMIN_PASS_SHA256) return json({ error: "No autorizado" }, 401);
+  if ((await rolDe(request)) !== "administracion") return json({ error: "No autorizado" }, 401);
   if (!env.FUDO_API_KEY || !env.FUDO_API_SECRET) return json({ error: "Faltan las claves de Fudo en Cloudflare" }, 500);
 
   const mes = new URL(request.url).searchParams.get("mes") || "";

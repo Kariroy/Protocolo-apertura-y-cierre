@@ -276,12 +276,6 @@ table.grid{border-collapse:separate;border-spacing:0;width:100%;min-width:620px}
 .pop .newrow button{border:none;background:var(--green);color:#fff;border-radius:9px;padding:0 14px;font-family:inherit;font-weight:800;font-size:18px;cursor:pointer}
 
 /* PIN */
-.pinpad{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:16px;padding:0 2px}
-.pinpad h3{font-size:18px;margin:0;font-weight:700}
-.pinpad input{width:160px;font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:32px;text-align:center;letter-spacing:8px;
-  color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px;outline:none}
-.pinpad input:focus{border-color:var(--green)}
-.pinpad .go{background:var(--green);color:#F6F4EC;border:none;border-radius:12px;padding:13px 28px;font-family:inherit;font-weight:600;font-size:15px;cursor:pointer}
 
 /* modal de confirmación propio (no depende de confirm()) */
 .modal-scrim{position:fixed;inset:0;background:rgba(30,22,10,.38);z-index:40;display:flex;align-items:center;justify-content:center;padding:26px}
@@ -317,9 +311,9 @@ header{ border-bottom:1mm solid var(--green); padding-bottom:3mm; margin-bottom:
 .notice{ border-radius:1.5mm; border-style:dashed; }
 .catbtn, .reg-row, .ticket, .save-card, .card{ border-radius:2mm; }
 .cat-chip, .catbtn .cc, .ticket .t-head .c{ border-radius:1mm; }
-.btn, .send, .restart, .copiar-todo, .exportrow button, .tab, .cfgbtn, .pinpad .go, .pinpad input,
+.btn, .send, .restart, .copiar-todo, .exportrow button, .tab, .cfgbtn, 
 .filters select, .count-toolbar select, .count-toolbar input{ border-radius:1.5mm; }
-.tab, .cfgbtn, .pinpad .go, .copiar-todo, .restart, .exportrow button, .btn{
+.tab, .cfgbtn, .copiar-todo, .restart, .exportrow button, .btn{
   font-family:'IBM Plex Mono',monospace; font-weight:700; letter-spacing:.05em; text-transform:uppercase; font-size:12px; }
 .bar{ height:4px; border-radius:0; } .bar>i{ border-radius:0; }
 .tablewrap, .tbl-wrap{ border-radius:1.5mm; border-color:var(--line); }
@@ -521,26 +515,71 @@ document.querySelectorAll(".barra a[data-cfg]").forEach(function(a){
 
   <!-- CONFIG -->
   <main class="config hidden" id="config">
-    <div class="pinpad" id="pinpad">
-      <h3>Configuración</h3>
-      <input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="PIN">
-      <button class="go" id="pin-go">Entrar</button>
-    </div>
     <div class="hidden" id="cfg-body"></div>
   </main>
 </div>
 <div class="toast" id="toast"></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  .acceso{ position:fixed; inset:0; z-index:200; display:grid; place-content:center; justify-items:center; gap:18px; padding:24px; background:#faf7f2; color:#1c1a17; text-align:center; font-family:Archivo,sans-serif; }
+  .acceso h1{ margin:0; font:700 26pt/1 Archivo,sans-serif; letter-spacing:-.015em; }
+  .acceso p{ margin:0; max-width:300px; font-size:15px; line-height:1.4; color:#6b6459; overflow-wrap:anywhere; }
+  .acceso button{ min-height:52px; padding:0 26px; border:0; border-radius:1.5mm; background:#1f4e96; color:#fff; font:700 16px Archivo,sans-serif; cursor:pointer; }
+</style>
+<script>
+/* ===== ACCESO CON GOOGLE — igual en Tareas, Mise, Stock, Guías y Administración (si cambia, cambiar en las 5) =====
+   Una sola sesión para todas (Supabase Auth). Quién entra: tabla accesos de la base (función mi_acceso, migración 026). */
+function crearAcceso(url, anon){
+  var A = { sb:null, rol:null, email:"" }, caja = null;
+  if(window.supabase) A.sb = window.supabase.createClient(url, anon, { auth:{ flowType:"pkce" } });
+  function pantalla(txt, boton, fn){
+    if(!caja){ caja = document.createElement("div"); caja.className = "acceso"; document.body.appendChild(caja); }
+    caja.textContent = ""; if(txt === null) return;
+    var h = document.createElement("h1"); h.textContent = "Demeter"; caja.appendChild(h);
+    if(txt){ var p = document.createElement("p"); p.textContent = txt; caja.appendChild(p); }
+    if(boton){ var b = document.createElement("button"); b.type = "button"; b.textContent = boton; b.addEventListener("click", function(){ b.disabled = true; fn(); }); caja.appendChild(b); }
+  }
+  function google(){
+    A.sb.auth.signInWithOAuth({ provider:"google", options:{ redirectTo:location.origin + location.pathname, queryParams:{ prompt:"select_account" } } })
+      .then(function(x){ if(x.error) pantalla("No se pudo abrir Google.", "Entrar con Google", google); });
+  }
+  A.salir = function(){ try{ localStorage.removeItem("acceso:ok"); }catch(e){} return A.sb.auth.signOut({ scope:"local" }).then(function(){ location.reload(); }); };
+  /* token de la sesión para los fetch directos a la base (se renueva solo) */
+  A.token = async function(){ var x = await A.sb.auth.getSession(); return (x.data.session && x.data.session.access_token) || anon; };
+  A.cab = async function(){ return { apikey:anon, Authorization:"Bearer " + (await A.token()) }; };
+  /* arranca la app recién cuando hay una cuenta con acceso */
+  A.entrar = async function(arrancar){
+    pantalla(null);
+    var otra = function(){ location.reload(); };
+    if(!A.sb){ pantalla("Sin conexión.", "Reintentar", otra); return; }
+    var ses = null, fallo = null;
+    try{ var x = await A.sb.auth.getSession(); ses = x.data.session; fallo = x.error; }catch(e){ fallo = e; }
+    if(!ses){ if(fallo && !navigator.onLine) pantalla("Sin conexión.", "Reintentar", otra); else pantalla("", "Entrar con Google", google); return; }
+    A.email = ses.user.email || "";
+    function abrir(rol){ A.rol = rol; if(caja){ caja.remove(); caja = null; } arrancar(); }
+    function negar(){ try{ localStorage.removeItem("acceso:ok"); }catch(e){} pantalla(A.email + " no tiene acceso.", "Usar otra cuenta", A.salir); }
+    var visto = null; try{ visto = JSON.parse(localStorage.getItem("acceso:ok")); }catch(e){}
+    var conocido = !!(visto && visto.id === ses.user.id);
+    if(conocido) abrir(visto.rol);   // ya entró en este dispositivo: abre al instante y se confirma por detrás
+    var y; try{ y = await A.sb.rpc("mi_acceso"); }catch(e){ y = { error:e }; }
+    if(y.error){ if(!conocido) pantalla("No se pudo comprobar el acceso.", "Reintentar", otra); return; }
+    if(!y.data){ negar(); return; }
+    try{ localStorage.setItem("acceso:ok", JSON.stringify({ id:ses.user.id, rol:y.data })); }catch(e){}
+    A.rol = y.data; if(!conocido) abrir(y.data);
+  };
+  return A;
+}
+</script>
 <script>
 /* ==================== CONFIGURACIÓN ====================
    Pegá acá los 2 valores de Supabase antes de subir a Netlify.
    - SUPABASE_URL: Project URL (termina en .co, sin /rest/v1/)
    - SUPABASE_ANON: clave "anon public"
-   - ADMIN_PIN: PIN del panel de configuración
    Si quedan vacíos, la app funciona en modo local (sin guardar en la nube). */
 const SUPABASE_URL  = "https://mohfvdagkqpkeutcbauu.supabase.co";
 const SUPABASE_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1vaGZ2ZGFna3Fwa2V1dGNiYXV1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk4NTU5NzMsImV4cCI6MjEwNTQzMTk3M30.KKfVxaBjPfvg7XVfqZlIQW0coXj_kWyKxfUomlN7VWg";
-const ADMIN_PIN     = "1234";
+const ACCESO = crearAcceso(SUPABASE_URL, SUPABASE_ANON);
 /* ====================================================== */
 
 const SB_ON = !!(SUPABASE_URL && SUPABASE_ANON);
@@ -735,13 +774,13 @@ function popoverAt(anchor, inner){
 }
 
 /* ---------- Supabase (fetch a la API REST) ---------- */
-function sbHead(extra){ const h={ "apikey":SUPABASE_ANON, "Authorization":"Bearer "+SUPABASE_ANON, "Content-Type":"application/json" };
+async function sbHead(extra){ const h=Object.assign(await ACCESO.cab(), { "Content-Type":"application/json" });
   if(extra) Object.assign(h,extra); return h; }
 async function sb(method, table, opts){
   opts=opts||{};
   if(!SB_ON) throw new Error("SB_OFF");
   const url = SUPABASE_URL.replace(/\/+$/,"") + "/rest/v1/" + table + (opts.query?("?"+opts.query):"");
-  const res = await fetch(url, { method, headers:sbHead(opts.prefer?{Prefer:opts.prefer}:null),
+  const res = await fetch(url, { method, headers:await sbHead(opts.prefer?{Prefer:opts.prefer}:null),
     body: opts.body?JSON.stringify(opts.body):null });
   if(!res.ok){ const t=await res.text().catch(()=>""); throw new Error("SB "+res.status+" "+t); }
   const txt = await res.text(); return txt?JSON.parse(txt):null;
@@ -1297,16 +1336,10 @@ let CFG_ROWS=[], CFG_FILTERS={}, CFG_MSG="", _pendingFocus=null, CFG_CAT_COLORS=
 
 function showConfig(){
   show("config"); $("phase").textContent="Configuración"; $("counter").innerHTML="&nbsp;";
-  $("pinpad").classList.remove("hidden"); $("cfg-body").classList.add("hidden"); $("cfg-body").innerHTML="";
-  $("pin").value="";
-  if(pinOk()){ openCfg(); return; }
-  setTimeout(()=>$("pin").focus(),60);
+  openCfg();
 }
-/* el PIN vale 10 minutos y se comparte con Tareas y Mise */
-function pinOk(){ try{ return Date.now()-(+sessionStorage.getItem("protocolos:pin-ok")||0) < 600000; }catch(e){ return false; } }
-function pinTry(){ if($("pin").value===ADMIN_PIN){ try{ sessionStorage.setItem("protocolos:pin-ok",String(Date.now())); }catch(e){} openCfg(); } else { toast("PIN incorrecto"); $("pin").value=""; } }
 function openCfg(){
-  $("pinpad").classList.add("hidden"); $("cfg-body").classList.remove("hidden");
+  $("cfg-body").classList.remove("hidden");
   CFG_ROWS = items.map(it=>({ categoria:it.categoria||"", proveedor:it.proveedor||"", item:it.item||"",
     paquete:it.paquete||"", unidad:normUnidad(it.unidad)||(it.tipo==="gramos"?"g":""), por_paquete:porPaq(it), cantidad_minima:num(it.cantidad_minima), ideal:num(it.ideal) }));
   CFG_FILTERS={}; CFG_MSG=""; CFG_SEL.clear(); CFG_CAT_COLORS={...CAT_COLORS}; renderCfg();
@@ -1679,8 +1712,7 @@ $("tab-ped").addEventListener("click",()=>setTab("ped"));
 $("copy-sheets").addEventListener("click",()=>copyText(toTSV(stockMatrix()),ok=>toast(ok?"Copiado — pegalo en Sheets":"No se pudo copiar")));
 $("dl-csv").addEventListener("click",downloadCSV);
 $("copyall").addEventListener("click",copyAllPedidos);
-$("pin-go").addEventListener("click",pinTry);
-$("pin").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); pinTry(); }});
+
 
 /* ---------- arranque ---------- */
 async function boot(){
@@ -1693,7 +1725,7 @@ async function boot(){
     $("home-notice").textContent="No se pudo conectar con Supabase. Estás usando la lista por defecto; los cambios y registros no se guardan hasta que haya conexión."; }
   if(location.hash==="#ajustes"){ history.replaceState(null,"",location.pathname); showConfig(); }
 }
-boot();
+ACCESO.entrar(boot);
 </script>
 </body>
 </html>
