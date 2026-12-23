@@ -448,6 +448,7 @@ async function init(){
   render();
   watchDay();
   if(!sb) return;
+  if(AJUSTES){ state="load"; render(); }
   try{
     let items = await fetchItems();
     if(items.length===0){ await seedItems(); items = await fetchItems(); }
@@ -460,6 +461,7 @@ async function init(){
       if(state==="load" || state==="done") state = SHARED ? "done" : "chequeo";   // sin lista: arranca directo
     }
     startRealtime();
+    if(AJUSTES){ if(pinOk()) enterConfig(); else openPin(); return; }
     render();
   }catch(e){ if(state==="load"){ state="chequeo"; render(); } /* respaldo: queda la lista guardada o el chequeo */ }
 }
@@ -728,10 +730,11 @@ function render(){
 
 /* ---------- HOME ---------- */
 /* ---------- PIN ---------- */
-let _cfgBack = "chequeo";   // a qué pantalla vuelve al salir de ⚙ (el chequeo o la lista)
-function openPin(){ _pinErr=""; _cfgBack = state==="done" ? "done" : "chequeo"; state="pin"; render(); }
-// con Supabase manda la lista compartida (alguien pudo crearla o reiniciarla mientras tanto)
-function exitCfg(){ state = sb ? (Array.isArray(SHARED) ? "done" : "chequeo") : _cfgBack; render(); }
+/* Los ajustes se abren desde Tareas → ⚙ (mise/#ajustes) y al salir se vuelve ahí. El PIN dura 10 minutos (misma marca que Tareas). */
+const AJUSTES = location.hash==="#ajustes";
+function pinOk(){ try{ return Date.now() - (+sessionStorage.getItem("protocolos:pin-ok")||0) < 600000; }catch(e){ return false; } }
+function openPin(){ _pinErr=""; state="pin"; render(); }
+function exitCfg(){ location.href="../protocolos/#ajustes"; }
 function pin(w){
   w.className="wrap pin";
   const inp=el("input",{type:"password",inputmode:"numeric",autocomplete:"off",maxlength:"12",placeholder:"••••"});
@@ -739,7 +742,7 @@ function pin(w){
   const enter=el("button",{cls:"btn",text:"Entrar"});
   const back=el("button",{cls:"btn ghost",text:"Volver"});
   const tryIn=()=>{
-    if(inp.value===ADMIN_PIN){ enterConfig(); }
+    if(inp.value===ADMIN_PIN){ try{ sessionStorage.setItem("protocolos:pin-ok",String(Date.now())); }catch(e){} enterConfig(); }
     else { _pinErr="PIN incorrecto"; render(); }
   };
   enter.addEventListener("click",tryIn);
@@ -1235,8 +1238,7 @@ function commentAffordance(item,onSave){
 function cab(titulo, extra){
   return el("div",{cls:"cab"},
     el("a",{cls:"volver",href:"../protocolos/","aria-label":"Volver a Tareas",html:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>'}),
-    el("h2",{text:titulo}), extra,
-    el("button",{cls:"gear","aria-label":"Configuración",text:"⚙",onClick:openPin}));
+    el("h2",{text:titulo}), extra);
 }
 
 /* tabla Ítem · Hecho · No hecho (mismo formato que el chequeo) */

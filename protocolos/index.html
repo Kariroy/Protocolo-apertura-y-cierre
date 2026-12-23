@@ -373,11 +373,18 @@
   .modal input.rt-in{ width:100%; font:600 17px Archivo,sans-serif; padding:11px; border:1px solid var(--line); border-radius:1.5mm; margin:0 0 6px; background:var(--cream); -webkit-user-select:text; user-select:text; }
   .modal .rt-err{ color:var(--amber); font-size:13px; font-weight:700; min-height:16px; margin-bottom:10px; }
   /* 022 · roles por dispositivo y secciones por rol */
-  .yo-bar{ display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:0 0 14px; flex-shrink:0; }
-  .yo-l{ font:700 8pt/1.2 'IBM Plex Mono',monospace; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); margin-right:2px; }
-  .yo-chip{ font:700 8.5pt/1 'IBM Plex Mono',monospace; letter-spacing:.04em; text-transform:uppercase; padding:8px 10px; border-radius:1mm;
-    border:1px solid var(--line); background:#fff; color:var(--ink); cursor:pointer; }
-  .yo-chip.on{ background:var(--accent); border-color:var(--accent); color:#fff; }
+  .menu{ margin:-5mm -16px 0; overflow-y:auto; }
+  .mfila{ display:flex; align-items:center; gap:10px; width:100%; min-height:56px; padding:10px 16px; border:0; border-bottom:1px solid #d5ccb9; border-radius:0;
+    background:var(--card); color:var(--ink); font:500 17px/1.25 Archivo,sans-serif; text-align:left; cursor:pointer; }
+  .mfila .mn{ flex:none; }
+  .mfila .mv{ flex:1; min-width:0; text-align:right; font-size:14px; color:var(--muted); }
+  .mfila svg{ flex:none; margin-left:auto; }
+  .mfila .mv + svg{ margin-left:0; }
+  .mchk{ margin-left:auto; width:28px; height:28px; flex:none; display:grid; place-items:center; border:1.5px solid #b9b0a2; border-radius:1mm; color:#fff; font-weight:800; }
+  .mchk.on{ background:var(--green); border-color:var(--green); }
+  .cfg .chead .cab{ margin:0; padding:0; border:0; }
+  .cfg .chead{ padding:calc(env(safe-area-inset-top) + 16px) 16px 12px; }
+  .day .mfila{ border:1px solid #d5ccb9; }
   .plim.ok, .rt-card .s.ok{ color:var(--green); }
   .sec{ border-bottom:1px solid var(--line); }
   .sec-h{ display:flex; align-items:center; gap:10px; width:100%; padding:14px 6px 12px; background:none; border:none; cursor:pointer; text-align:left; }
@@ -901,7 +908,8 @@ function trabar(card, falta){
 }
 
 async function init(){
-  state.screen = "home";
+  state.screen = location.hash === "#ajustes" ? "ajustes" : "home";   // Mise vuelve acá al salir de sus ajustes
+  if(location.hash) history.replaceState(null, "", location.pathname);
   loadCache();                       // ítems y horarios de la última vez: se ve al instante
   rtLoadCache();                     // rutinas de la última vez (para la tarjeta de Rutinas del inicio)
   render();
@@ -1068,6 +1076,10 @@ function render(){
   else if(state.screen === "pin") renderPin(wrap);
   else if(state.screen === "config") renderConfig(wrap);
   else if(state.screen === "registro") renderRegistro(wrap);
+  else if(state.screen === "ajustes") renderAjustes(wrap);
+  else if(state.screen === "yo") renderYo(wrap);
+  else if(state.screen === "historial") renderHistorial(wrap);
+  else if(state.screen === "hmise" || state.screen === "htareas") renderHistDias(wrap);
   else if(state.screen === "rutinas") renderRutinas(wrap);
   app.appendChild(wrap);
   _renderedScreen = state.screen;
@@ -1079,39 +1091,71 @@ function render(){
 }
 
 /* ---------- "Estoy como: …" (roles de este dispositivo) ---------- */
-function yoBar(){
-  var bar = el("div", { cls:"yo-bar" }, el("span", { cls:"yo-l", text:"Estoy como:" }));
-  rolesOrden().forEach(function(r){
-    var on = YO.indexOf(r.id) >= 0;
-    bar.appendChild(el("button", { cls:"yo-chip"+(on?" on":""), text:r.nombre, onClick:function(){
-      setYo(on ? YO.filter(function(x){ return x !== r.id; }) : sortRoles(YO.concat([r.id])));
-      render();
-    }}));
-  });
-  return bar;
-}
-
-/* ---------- HOME ---------- */
-function renderHome(wrap){
+/* ---------- piezas comunes: página, encabezado (flecha · título · botones) y filas de menú ---------- */
+function irA(pantalla){ state.screen = pantalla; render(); }
+function pagina(wrap){
   wrap.style.height = "100dvh";
   wrap.style.display = "flex";
   wrap.style.flexDirection = "column";
   wrap.style.padding = "calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 18px)";
   wrap.style.position = "relative";
   wrap.style.overflow = "hidden";
-  wrap.appendChild(el("header", { cls:"cab" },
-    el("a", { cls:"iconbtn", href:"../", "aria-label":"Volver al inicio" }, icon("arrow", 20, "#6B6155")),
-    el("h1", { text:"Tareas" }),
-    el("button",{cls:"gear","aria-label":"Registro",title:"Registro de protocolos",text:"📋",onClick:function(){ openPin("registro"); }}),
-    el("button",{cls:"gear","aria-label":"Configuración",text:"⚙",onClick:function(){ openPin("config"); }})
-  ));
+}
+/* volver: pantalla a la que vuelve la flecha; null = inicio de las apps */
+function cab(titulo, volver){
+  var fl = icon("arrow", 20, "#6B6155");
+  var h = el("header", { cls:"cab" },
+    volver ? el("button", { cls:"iconbtn", "aria-label":"Volver", onClick:function(){ irA(volver); } }, fl) : el("a", { cls:"iconbtn", href:"../", "aria-label":"Volver al inicio" }, fl),
+    el("h1", { text:titulo }));
+  for(var i=2;i<arguments.length;i++) h.appendChild(arguments[i]);
+  return h;
+}
+function menuFila(nombre, valor, onClick){
+  return el("button", { cls:"mfila", onClick:onClick }, el("span",{cls:"mn",text:nombre}), valor ? el("span",{cls:"mv",text:valor}) : null, icon("chevron", 20, "var(--accent)"));
+}
+/* ⚙ Ajustes: "Estoy como" es libre; el resto pide el PIN */
+function renderAjustes(wrap){
+  pagina(wrap);
+  var yo = sortRoles(YO).map(rolNombre);
+  wrap.append(cab("Ajustes", "home"), el("div", { cls:"menu" },
+    menuFila("Estoy como", yo.length ? yo.join(", ") : "Elegir", function(){ irA("yo"); }),
+    menuFila("Protocolos", "", function(){ conPin(function(){ enterConfig("apertura"); }); }),
+    menuFila("Mise and Please", "", function(){ conPin(function(){ location.href = "../mise/#ajustes"; }); }),
+    menuFila("Tareas del día", "", function(){ conPin(function(){ rtAllView = true; rtVolver = "ajustes"; openRutinas(); }); }),
+    menuFila("Roles", "", function(){ conPin(function(){ enterConfig("roles"); }); })));
+}
+/* con qué roles se usa este dispositivo (se guarda al tocar) */
+function renderYo(wrap){
+  pagina(wrap);
+  var m = el("div", { cls:"menu" });
+  rolesOrden().forEach(function(r){
+    var on = YO.indexOf(r.id) >= 0;
+    m.appendChild(el("button", { cls:"mfila", role:"checkbox", "aria-checked":String(on), onClick:function(){
+      setYo(on ? YO.filter(function(x){ return x !== r.id; }) : sortRoles(YO.concat([r.id])));
+      render();
+    }}, el("span",{cls:"mn",text:r.nombre}), el("span",{cls:"mchk"+(on?" on":""),text:on?"✓":""})));
+  });
+  wrap.append(cab("Estoy como", "ajustes"), m);
+}
+/* 📋 Historial: mismas secciones que el inicio */
+function renderHistorial(wrap){
+  pagina(wrap);
+  wrap.append(cab("Historial", "home"), el("div", { cls:"menu" },
+    menuFila("Protocolos", "", openRegistro),
+    menuFila("Mise and Please", "", function(){ openHistDias("hmise"); }),
+    menuFila("Tareas del día", "", function(){ openHistDias("htareas"); })));
+}
 
-  wrap.appendChild(yoBar());
+function renderHome(wrap){
+  pagina(wrap);
+  wrap.appendChild(cab("Tareas", null,
+    el("button",{cls:"gear","aria-label":"Historial",title:"Historial",text:"📋",onClick:function(){ conPin(function(){ irA("historial"); }); }}),
+    el("button",{cls:"gear","aria-label":"Ajustes",title:"Ajustes",text:"⚙",onClick:function(){ irA("ajustes"); }})));
 
   var scroll = el("div", { cls:"day", style:{ flex:"1", minHeight:"0", overflowY:"auto" } });
   var grid = el("div", { cls:"pasos" }); scroll.appendChild(grid);
   if(!YO.length){
-    grid.appendChild(el("div", { cls:"lockmsg", text:"Elegí arriba con qué rol usás este dispositivo para ver tus tareas del día." }));
+    grid.appendChild(menuFila("Estoy como", "Elegí tu rol", function(){ irA("yo"); }));
     wrap.appendChild(scroll);
     return;
   }
@@ -1240,8 +1284,13 @@ function renderCheck(wrap){
 }
 
 /* ---------- PIN ---------- */
-var PIN_NEXT = "config";   // a dónde va después del PIN: "config" | "registro"
-function openPin(next){ _pinErr=""; PIN_NEXT = (next==="registro") ? "registro" : "config"; state.screen="pin"; render(); }
+/* PIN: se pide una vez y vale 10 minutos en esta pestaña (Mise mira la misma marca) */
+var PIN_FN = null, PIN_DESDE = "home";
+function pinOk(){ try{ return Date.now() - (+sessionStorage.getItem("protocolos:pin-ok") || 0) < 600000; }catch(e){ return false; } }
+function conPin(fn){
+  if(pinOk()){ fn(); return; }
+  PIN_FN = fn; PIN_DESDE = state.screen; _pinErr = ""; irA("pin");
+}
 function renderPin(wrap){
   wrap.className = "wrap full pin";
   var inp = el("input",{type:"password",inputmode:"numeric",autocomplete:"off",maxlength:"12",placeholder:"••••"});
@@ -1249,15 +1298,14 @@ function renderPin(wrap){
   var enter = el("button",{cls:"btn",text:"Entrar"});
   var back = el("button",{cls:"btn ghost",text:"Volver"});
   var tryIn = function(){
-    if(inp.value===ADMIN_PIN){ if(PIN_NEXT==="registro") openRegistro(); else enterConfig(); }
+    if(inp.value===ADMIN_PIN){ try{ sessionStorage.setItem("protocolos:pin-ok", String(Date.now())); }catch(e){} PIN_FN(); }
     else { _pinErr="PIN incorrecto"; render(); }
   };
   enter.addEventListener("click",tryIn);
   inp.addEventListener("keydown",function(e){ if(e.key==="Enter") tryIn(); });
-  back.addEventListener("click",function(){ state.screen="home"; render(); });
+  back.addEventListener("click",function(){ irA(PIN_DESDE); });
   wrap.append(
-    el("h2",{text: PIN_NEXT==="registro" ? "Registro" : "Configuración"}),
-    el("p",{text: PIN_NEXT==="registro" ? "Ingresá el PIN para ver el registro" : "Ingresá el PIN para editar los ítems"}),
+    el("h2",{text:"Ingresá el PIN"}),
     inp, err,
     el("div",{cls:"row"}, back, enter)
   );
@@ -1276,13 +1324,12 @@ var CFG_HORAS = {};           // horas en edición (Configuración → Horarios)
 var HIST_ROWS = null;         // filas de protocolos_dia para el Registro (null = sin cargar)
 var HIST_OPEN = {};           // ids desplegados en el Registro
 
-function enterConfig(){
+function enterConfig(tab){
   CFG_ROWS = [];
   PROTO_KEYS.forEach(function(k){
     PROTOCOLOS[k].items.forEach(function(txt, i){ CFG_ROWS.push({ proto:PROTO_LABEL[k], txt:txt, rol:protoRol(k, i) }); });
   });
-  CFG_FILTERS = {}; CFG_MSG = ""; CFG_TAB = "apertura";
-  state.screen = "config"; render();
+  state.screen = "config"; setCfgTab(tab || "apertura");
 }
 
 function setCfgTab(t){
@@ -1295,7 +1342,7 @@ function cfgTabsBar(){
   function tb(key,label){
     return el("button",{cls:"segbtn"+(CFG_TAB===key?" on":""),text:label,onClick:function(){ if(CFG_TAB!==key) setCfgTab(key); }});
   }
-  return el("div",{cls:"seg"}, tb("apertura","Apertura"), tb("cierre","Cierre"), tb("horarios","Horarios"), tb("roles","Roles"));
+  return el("div",{cls:"seg"}, tb("apertura","Apertura"), tb("cierre","Cierre"), tb("horarios","Horarios"));
 }
 
 function cfgVal(r,key){ return (r[key]==null?"":String(r[key])).trim(); }
@@ -1408,9 +1455,9 @@ function renderConfig(wrap){
   if(CFG_TAB==="roles"){ renderConfigRoles(wrap); return; }
 
   var head = el("div",{cls:"chead"},
-    el("h2",{text:"Configuración"}),
+    cab("Protocolos", "ajustes"),
     cfgTabsBar(),
-    el("div",{cls:"hint",html:'Ítems del protocolo de <b>'+PROTO_LABEL[CFG_TAB]+'</b> y qué <b>rol</b> llena cada uno. Editá cada celda; el <b>embudo</b> filtra como en Sheets. Tocá el <b>#</b> para agregar una fila arriba o abajo; arrastralo para moverla.'})
+    el("div",{cls:"hint",text:"Tocá el # para agregar una fila; arrastralo para moverla."})
   );
   var tabKey = CFG_TAB;
   var cols = COLUMNS.filter(function(c){ return c.key!=="proto"; });   // la pestaña ya dice el protocolo
@@ -1484,11 +1531,11 @@ function renderConfig(wrap){
 
   var cancel = el("button",{cls:"btn ghost",text:"Cancelar"});
   var save = el("button",{cls:"btn",text:"Guardar cambios"});
-  cancel.addEventListener("click",function(){ state.screen="home"; render(); });
+  cancel.addEventListener("click",function(){ state.screen="ajustes"; render(); });
   save.addEventListener("click", async function(){
     save.disabled = true; save.textContent = "Guardando…"; CFG_MSG = "";
     var res = await saveItems(CFG_ROWS);
-    if(res.ok){ state.screen="home"; render(); }
+    if(res.ok){ state.screen="ajustes"; render(); }
     else { CFG_MSG = res.msg; save.disabled=false; save.textContent="Guardar cambios"; render(); }
   });
   var foot = el("div",{cls:"cfoot"}, cancel, save);
@@ -1505,7 +1552,7 @@ function renderConfig(wrap){
 /* ---------- CONFIG → HORARIOS (desde / hasta de cada protocolo) ---------- */
 function renderConfigHoras(wrap){
   var head = el("div",{cls:"chead"},
-    el("h2",{text:"Configuración"}),
+    cab("Protocolos", "ajustes"),
     cfgTabsBar(),
     el("div",{cls:"hint",text:"Desde y hasta qué hora se puede hacer cada protocolo. Fuera de ese horario la lista del día queda cerrada (no se puede marcar ni terminar). Vacío = sin límite."})
   );
@@ -1531,7 +1578,7 @@ function renderConfigHoras(wrap){
 
   var cancel = el("button",{cls:"btn ghost",text:"Cancelar"});
   var save = el("button",{cls:"btn",text:"Guardar horarios"});
-  cancel.addEventListener("click",function(){ state.screen="home"; render(); });
+  cancel.addEventListener("click",function(){ state.screen="ajustes"; render(); });
   save.addEventListener("click", async function(){
     if(!sb){ CFG_MSG = "Sin conexión: no se pudo guardar."; render(); return; }
     var mal = PROTO_KEYS.filter(function(k){ var h = CFG_HORAS[k]; return h.desde && h.hasta && h.desde >= h.hasta; });
@@ -1540,7 +1587,7 @@ function renderConfigHoras(wrap){
     try{
       var aviso = await saveHoras(CFG_HORAS);
       if(aviso){ CFG_MSG = aviso; render(); }
-      else { state.screen="home"; render(); }
+      else { state.screen="ajustes"; render(); }
     }
     catch(e){ CFG_MSG = "No se pudo guardar. ¿Ya se corrieron las migraciones 004 y 005 en Supabase?"; render(); }
   });
@@ -1551,9 +1598,8 @@ function renderConfigHoras(wrap){
 var CFG_MISE = {};
 function renderConfigRoles(wrap){
   var head = el("div",{cls:"chead"},
-    el("h2",{text:"Configuración"}),
-    cfgTabsBar(),
-    el("div",{cls:"hint",html:'Qué roles llenan la <b>Lista de Mise and Please</b>: a esos roles les aparece en el inicio. Los ítems de Apertura y Cierre se asignan en su pestaña. Los roles se crean y renombran en Rutinas.'})
+    cab("Roles", "ajustes"),
+    el("div",{cls:"hint",text:"Marcá qué roles hacen la mise."})
   );
   var body = el("div",{cls:"horas"});
   rolesOrden().forEach(function(r){
@@ -1561,14 +1607,15 @@ function renderConfigRoles(wrap){
     cb.addEventListener("change",function(){ CFG_MISE[r.id] = cb.checked; });
     body.appendChild(el("label",{cls:"hora-row rol-row"},
       el("div",{cls:"hl",text:r.nombre}),
-      el("span",{cls:"rol-mise"}, cb, el("span",{text:"Llena Mise and Please"}))
+      el("span",{cls:"rol-mise"}, cb, el("span",{text:"Mise"}))
     ));
   });
+  body.appendChild(el("button",{cls:"mfila",onClick:function(){ rtNeedAdmin(rtNewRol); }}, el("span",{cls:"mn",text:"＋ Nuevo rol"})));
   if(!sb) body.appendChild(el("div",{cls:"hempty",text:"Sin conexión: esto se guarda en la base, acá no se puede guardar."}));
   body.appendChild(el("div",{cls:"msg",text:CFG_MSG}));
   var cancel = el("button",{cls:"btn ghost",text:"Cancelar"});
   var save = el("button",{cls:"btn",text:"Guardar roles"});
-  cancel.addEventListener("click",function(){ state.screen="home"; render(); });
+  cancel.addEventListener("click",function(){ state.screen="ajustes"; render(); });
   save.addEventListener("click", async function(){
     if(!sb){ CFG_MSG = "Sin conexión: no se pudo guardar."; render(); return; }
     save.disabled = true; save.textContent = "Guardando…";
@@ -1580,7 +1627,7 @@ function renderConfigRoles(wrap){
         cambios[i].mise = !!CFG_MISE[cambios[i].id];
       }
       rtSaveCache();
-      state.screen="home"; render();
+      state.screen="ajustes"; render();
     }catch(e){ CFG_MSG = "No se pudo guardar. ¿Ya se corrió la migración 022 en Supabase?"; save.disabled=false; save.textContent="Guardar roles"; render(); }
   });
   wrap.append(head, body, el("div",{cls:"cfoot"}, cancel, save));
@@ -1601,8 +1648,7 @@ async function loadRegistro(){
 function renderRegistro(wrap){
   wrap.className = "wrap full cfg";
   var head = el("div",{cls:"chead"},
-    el("h2",{text:"Registro"}),
-    el("div",{cls:"hint",text:"Un registro por día de cada protocolo. Tocá una fila para ver el desglose."})
+    cab("Protocolos", "historial")
   );
 
   var body = el("div",{cls:"hist"});
@@ -1616,9 +1662,48 @@ function renderRegistro(wrap){
     HIST_ROWS.forEach(function(r){ body.appendChild(histRow(r)); });
   }
 
-  var back = el("button",{cls:"btn ghost",text:"Volver",onClick:function(){ state.screen="home"; render(); }});
-  var foot = el("div",{cls:"cfoot"}, back);
-  wrap.append(head, body, foot);
+  wrap.append(head, body);
+}
+
+/* historial por día de Mise (mise_registros) y de Tareas del día (rutinas_marcas) */
+var HMISE = null;
+function openHistDias(p){
+  HIST_OPEN = {}; irA(p);
+  if(p === "htareas"){ rtFetchSoon(10); return; }
+  HMISE = null; if(!sb) return;
+  sb.from("mise_registros").select("fecha,items").order("fecha",{ascending:false}).limit(60).then(function(res){
+    HMISE = res.error ? [] : (res.data || []);
+    if(state.screen === "hmise") render();
+  });
+}
+function renderHistDias(wrap){
+  wrap.className = "wrap full cfg";
+  var esMise = state.screen === "hmise", body = el("div",{cls:"hist"}), dias = [];
+  if(esMise) dias = (HMISE || []).map(function(r){
+    return { k:String(r.fecha).slice(0,10), items:(r.items || []).map(function(x){ return { ok:!!x.done, txt:x.txt, extra:x.comment || "" }; }) };
+  });
+  else for(var i=0;i<60;i++){
+    var d = rtAdd(rtToday(), -i);
+    var its = rtFor(d, "*").map(function(r){ return { ok:rtIsDone(d, r), txt:r.nombre, extra:rolNombre(r.rol || RT_MAIN) }; });
+    if(its.length) dias.push({ k:rtKey(d), items:its });
+  }
+  if(!sb || !dias.length) body.appendChild(el("div",{cls:"hempty",text: !sb ? "Sin conexión." : esMise && HMISE === null ? "Cargando…" : "Todavía no hay registros."}));
+  dias.forEach(function(x){ body.appendChild(histDia(x, esMise)); });
+  wrap.append(el("div",{cls:"chead"}, cab(esMise ? "Mise and Please" : "Tareas del día", "historial")), body);
+}
+function histDia(x, esMise){
+  var n = x.items.length, h = x.items.filter(function(i){ return i.ok; }).length, open = !!HIST_OPEN[x.k];
+  var pct = n ? Math.round(h*100/n) : 100, full = pct === 100;
+  var box = el("div",{cls:"hrow"}, el("div",{cls:"hhead", onClick:function(){ HIST_OPEN[x.k] = !open; render(); }},
+    el("div",{cls:"hdate"},
+      el("div",{cls:"d1", text:cap(new Date(x.k+"T00:00:00").toLocaleDateString("es-UY",{ weekday:"long", day:"2-digit", month:"2-digit", year:"2-digit" }))}),
+      el("div",{cls:"d2", text:n ? h + " de " + n + (esMise ? " producidos" : " hechas") : "Todo listo"})),
+    el("span",{cls:"hpct",text:pct+"%", style:{ color:full ? "#2C9E6A" : "#C96A2B", background:full ? "#E4F4EC" : "#F6E7D7" }}),
+    el("span",{cls:"hcar", text: open ? "▲" : "▼"})));
+  if(open && n) box.appendChild(el("div",{cls:"hbody"}, x.items.map(function(i){
+    return el("div",{cls:"hitem"}, el("span",{cls:"hk", style:{ color:i.ok ? "#2C9E6A" : "#D24B41" }, text:i.ok ? "✓" : "✗"}), el("span",{text:i.txt}), i.extra ? el("span",{cls:"hrol",text:i.extra}) : null);
+  })));
+  return box;
 }
 function horaDe(ts){
   if(!ts) return "";
@@ -1919,6 +2004,7 @@ async function rtFetch(){
     rtAutoSync();
   }catch(e){ RT.err = true; }
   if(state.screen === "home" || state.screen === "rutinas") rtRender();
+  else if(["ajustes","yo","htareas"].indexOf(state.screen) >= 0) render();
 }
 function rtFetchSoon(ms){ clearTimeout(_rtFetchT); _rtFetchT = setTimeout(rtFetch, ms || 400); }
 function rtStartRealtime(){
@@ -1933,7 +2019,7 @@ function rtStartRealtime(){
 }
 /* no re-dibujar el inicio si la persona está en otra pantalla; en Rutinas sí, cuidando el scroll y el editor abierto */
 function rtRender(){
-  if(state.screen === "home") render();
+  if(state.screen === "home" || state.screen === "yo" || (state.screen === "config" && CFG_TAB === "roles")) render();
   else if(state.screen === "rutinas" && !document.querySelector(".rt-sheet") && !document.querySelector(".modal-scrim") &&
     !(document.activeElement && document.activeElement.type === "search")) render();
 }
@@ -1975,7 +2061,7 @@ function rtAsk(o, onOk){
   if(inp) setTimeout(function(){ try{ inp.focus(); }catch(e){} }, 60);
 }
 function rtNeedAdmin(fn){
-  if(rtAdmin){ fn(); return; }
+  if(rtAdmin || pinOk()){ fn(); return; }
   rtAsk({ title:"PIN para editar las rutinas", input:"", pin:true, ok:"Entrar" }, function(v){
     if(v !== ADMIN_PIN) return "PIN incorrecto";
     rtAdmin = true; try{ sessionStorage.setItem("protocolos:rt-admin","1"); }catch(e){}
@@ -2002,6 +2088,8 @@ function rtHomeCard(){
   if(rs.length) card.insertBefore(el("div", { cls:"pc", text: Math.round(hechas*100/rs.length) + "%" }), card.lastChild);
   return card;
 }
+var rtVolver = "home";
+function salirRutinas(){ var a = rtVolver; rtVolver = "home"; if(a === "home") goHome(); else { rtAllView = false; irA(a); } }
 function openRutinas(){ rtCur = rtToday(); state.screen = "rutinas"; render(); rtFetchSoon(10); }
 
 /* ---- pantalla de Rutinas ---- */
@@ -2041,7 +2129,7 @@ function renderRutinas(wrap){
 
   wrap.appendChild(el("div", { cls:"rtop" },
     el("div", { cls:"rhead" },
-      el("button", { cls:"iconbtn", onClick:goHome, "aria-label":"Volver" }, icon("arrow", 20, "#6B6155")),
+      el("button", { cls:"iconbtn", onClick:salirRutinas, "aria-label":"Volver" }, icon("arrow", 20, "#6B6155")),
       el("h1", { text:"Tareas del día" }),
       sel
     ),
@@ -2060,7 +2148,7 @@ function renderRutinas(wrap){
   var list = el("div", { cls:"rlist" });
   var rs = rtFor(cur);
   if(!YO.length){
-    list.appendChild(el("div", { cls:"rt-empty", text:"Elegí en el inicio con qué rol usás este dispositivo." }));
+    list.appendChild(el("div", { cls:"rt-empty", text:"Elegí tu rol en Ajustes → Estoy como." }));
   } else if(!rs.length){
     list.appendChild(el("div", { cls:"rt-empty", text:"No hay tareas de tus roles para este día." }));
   } else {
@@ -2108,7 +2196,7 @@ function renderRtAll(wrap, sel){
   noBubble(q);
   wrap.appendChild(el("div", { cls:"rtop" },
     el("div", { cls:"rhead" },
-      el("button", { cls:"iconbtn", onClick:goHome, "aria-label":"Volver" }, icon("arrow", 20, "#6B6155")),
+      el("button", { cls:"iconbtn", onClick:salirRutinas, "aria-label":"Volver" }, icon("arrow", 20, "#6B6155")),
       el("h1", { text:"Tareas del día" }),
       sel
     ),
