@@ -68,3 +68,21 @@ insert into public.pdy_productos (fudo_id, disponible, precio, comentario) value
   (102, true, 485, null),
   (103, true, 485, null),
   (104, true, 485, null);
+
+-- Combos: varios productos con un precio. items = [{ "id": producto de Fudo, "cant": 1 }, …]
+create table public.pdy_combos (
+  id bigint generated always as identity not null,
+  nombre text not null default 'Combo',
+  items jsonb not null default '[]'::jsonb,
+  precio numeric check (precio > 0),
+  descuento numeric check (descuento > 0 and descuento < 100),
+  created_at timestamp with time zone not null default now(),
+  updated_at timestamp with time zone not null default now(),
+  constraint pdy_combos_pkey primary key (id)
+);
+
+alter table public.pdy_combos enable row level security;
+revoke all on public.pdy_combos from anon;
+grant select, insert, update, delete on public.pdy_combos to authenticated;
+create policy "solo administracion" on public.pdy_combos as permissive for all to authenticated
+  using ((select public.soy_admin())) with check ((select public.soy_admin()));

@@ -301,6 +301,18 @@ create table public.pdy_productos (
   constraint pdy_productos_pkey primary key (fudo_id)
 );
 
+-- 032: combos de PedidosYa. items = [{ "id": producto de Fudo, "cant": 1 }, …]. RLS: solo administracion.
+create table public.pdy_combos (
+  id bigint generated always as identity not null,
+  nombre text not null default 'Combo',
+  items jsonb not null default '[]'::jsonb,
+  precio numeric check (precio > 0),
+  descuento numeric check (descuento > 0 and descuento < 100),
+  created_at timestamp with time zone not null default now(),
+  updated_at timestamp with time zone not null default now(),
+  constraint pdy_combos_pkey primary key (id)
+);
+
 
 -- ============ Tabla de prueba (ninguna app la usa; se puede borrar) ============
 
