@@ -33,7 +33,6 @@
   .wrap{position:absolute;inset:0;display:flex;flex-direction:column}
 
   /* ---------- HOME ---------- */
-  .eyebrow{font-size:12px;letter-spacing:3.5px;color:var(--muted);font-weight:800;text-transform:uppercase}
   .count{font-size:14px;color:var(--muted);margin-bottom:18px}
   .count b{color:var(--ink);font-weight:800}
   .btn{
@@ -70,31 +69,7 @@
 
 
   /* ---------- DONE ---------- */
-  .done{height:100%;display:flex;flex-direction:column}
-  .done .head{padding:calc(env(safe-area-inset-top) + 22px) 24px 16px;border-bottom:1px solid var(--line)}
-  .done .head .eyebrow{margin-bottom:4px}
-  .done h2{font-family:Georgia,serif;font-size:30px;margin:0;font-weight:800}
-  .done .date{font-size:13px;color:var(--muted);margin-top:6px;font-weight:600}
-  .done .bar{display:flex;align-items:center;gap:10px;margin-top:14px}
-  .done .bar .p{flex:1;height:8px;background:var(--line);border-radius:99px;overflow:hidden}
-  .done .bar .p i{display:block;height:100%;background:var(--green);width:0;transition:width .3s ease}
-  .done .bar .n{font-size:13px;font-weight:800;color:var(--muted);font-variant-numeric:tabular-nums}
   .list{flex:1;overflow-y:auto;padding:8px 20px 20px;-webkit-overflow-scrolling:touch}
-  .grp{margin-top:18px}
-  .grp .gt{font-size:12px;letter-spacing:2.5px;font-weight:800;color:var(--muted);text-transform:uppercase;margin-bottom:8px}
-  .task{display:flex;align-items:flex-start;gap:14px;padding:15px 4px;border-bottom:1px solid var(--line);cursor:pointer}
-  .task .box{width:26px;height:26px;border-radius:9px;border:2.5px solid var(--muted);flex:none;display:flex;align-items:center;justify-content:center;transition:all .15s ease;margin-top:1px}
-  .task .box svg{width:15px;height:15px;stroke:#fff;stroke-width:3.4;fill:none;opacity:0}
-  .task .lbl{font-size:18px;font-weight:600;line-height:1.25}
-  .task .sub{font-size:13px;color:var(--muted);font-weight:700;margin-top:2px}
-  .task.on .box{background:var(--green);border-color:var(--green)}
-  .task.on .box svg{opacity:1}
-  .task.on .lbl{color:var(--muted);text-decoration:line-through}
-  .cmt{margin-top:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-  .cmt .ct{font-size:14px;color:var(--amber);font-weight:700}
-  .cmt .pen{border:none;background:transparent;color:var(--muted);font-size:15px;cursor:pointer;padding:2px 4px}
-  .cmt .addc{border:none;background:transparent;color:var(--muted);font-size:13px;font-weight:700;cursor:pointer;padding:2px 0;opacity:.85}
-  .cmt .cinput{width:100%}
   .empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40px}
   .empty .big{font-size:66px}
   .empty h2{font-family:Georgia,serif;font-size:30px;margin:12px 0 6px}
@@ -217,11 +192,11 @@
   }
   body{ font-family:Archivo,-apple-system,BlinkMacSystemFont,sans-serif; }
 
-  .hbar{ display:flex; align-items:center; justify-content:space-between; margin-bottom:4mm; }
-  .home-link{ display:inline-flex; align-items:center; gap:1.6mm; font:700 8.5pt/1.1 'IBM Plex Mono',monospace;
-    letter-spacing:.04em; text-transform:uppercase; color:var(--muted); text-decoration:none; }
-  .home-link:hover{ color:var(--accent); }
-  .hbar .gear{ position:static; }
+  .cab{ display:flex; align-items:center; gap:10px; flex-shrink:0; border-bottom:1mm solid var(--accent); }
+  .cab .volver{ width:40px; height:40px; flex:none; display:grid; place-items:center; border:1px solid var(--line); border-radius:1.5mm; background:var(--card); color:var(--ink); }
+  .cab{ padding:calc(env(safe-area-inset-top) + 16px) 16px 14px; }
+  .cab h2{ flex:1; min-width:0; margin:0; font:700 18pt/1.05 Archivo,sans-serif; letter-spacing:-.015em; }
+  .cab .gear{ position:static; flex:none; }
   header.apphead{ border-bottom:1mm solid var(--accent); padding-bottom:3mm;
     display:flex; align-items:flex-end; justify-content:space-between; gap:3mm; flex-wrap:wrap; }
   header.apphead h1{ margin:0; font:700 24pt/1 Archivo,sans-serif; letter-spacing:-.015em; }
@@ -235,26 +210,18 @@
   .hoydel{ border:none; background:transparent; color:var(--muted); font-size:15px; padding:4px 8px; cursor:pointer; }
   .hoybox .addtask{ margin:10px 0 0; }
   .count{ font-family:'IBM Plex Mono',monospace; font-size:12px; letter-spacing:.04em; text-transform:uppercase; text-align:center; }
-  .eyebrow{ font-family:'IBM Plex Mono',monospace; letter-spacing:.1em; }
 
   .btn{ border-radius:1.5mm; background:var(--accent); font:700 10.5pt/1.1 'IBM Plex Mono',monospace; letter-spacing:.05em; text-transform:uppercase; padding:19px; }
   .btn.ghost{ background:var(--card); color:var(--ink); border:1px solid var(--line); }
   .gear{ border-radius:1.5mm; }
 
   /* secciones */
-  .task .tdesc{ margin-top:3px; font:400 14px/1.35 Archivo,sans-serif; color:var(--muted); }
   .cname{ font-family:'IBM Plex Mono',monospace; font-size:12px; letter-spacing:.08em; text-transform:uppercase; }
   .cdot{ border-radius:.4mm; width:1.6mm; height:3.8mm; }
   .cbtn, .cchip, .cinput{ border-radius:1.5mm; }
   .cargando{ flex:1; display:grid; place-items:center; color:var(--muted); font:600 12px 'IBM Plex Mono',monospace; letter-spacing:.06em; text-transform:uppercase; }
-  .task.miss .box{ background:#b3261e !important; border-color:#b3261e !important; }
-  .task.miss .box svg{ display:none; }
-  .task.miss .box::after{ content:"✗"; color:#fff; font:800 15px/1 Archivo,sans-serif; }
   /* chequeo: lista con secciones */
-  .chequeo .head{ padding:calc(env(safe-area-inset-top) + 22px) 20px 14px; border-bottom:1mm solid var(--accent); }
-  .chequeo .head h2{ margin:0; font:700 22pt/1 Archivo,sans-serif; letter-spacing:-.015em; }
   .chequeo .list{ padding:0; }
-  .qtit{ display:flex; align-items:baseline; justify-content:space-between; gap:12px; }
   .qcnt{ font:700 13px 'IBM Plex Mono',monospace; color:var(--muted); white-space:nowrap; }
   .qr{ display:grid; grid-template-columns:minmax(0,1fr) 68px 68px; border-bottom:1px solid #d5ccb9; background:var(--card); }
   .qr > * + *{ border-left:1px solid #d5ccb9; }
@@ -268,6 +235,7 @@
   button.qc{ min-height:48px; padding:0; border:0; border-left:1px solid #d5ccb9; border-radius:0; background:transparent; color:#c4baa7; font:700 17px 'IBM Plex Mono',monospace; cursor:pointer; }
   button.qc.listo.on{ background:var(--green); color:#fff; }
   button.qc.producir.on{ background:var(--amber); color:#fff; }
+  button.qc.nohecho.on{ background:#b3261e; color:#fff; }
   .qr.falta{ background:#fbeae0; box-shadow:inset 1mm 0 0 var(--amber); }
   .qd{ margin-top:2px; font-size:13px; line-height:1.3; font-weight:400; color:var(--muted); }
   .qi .cwrap{ margin-top:4px; }
@@ -277,22 +245,7 @@
   .chequeo .btn.falta{ background:var(--card); color:var(--muted); border:1px solid #b9b0a2; }
 
   /* lista a producir */
-  .done .head{ border-bottom:1mm solid var(--accent); }
-  .done .topbar{ padding:calc(env(safe-area-inset-top) + 22px) 24px 0; }
-  .done .topbar .hbar{ margin-bottom:0; }
-  .done h2, .empty h2, .pin h2, .cfg h2{ font:700 22pt/1 Archivo,sans-serif; letter-spacing:-.015em; }
-  .done .date, .done .bar .n{ font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:.04em; text-transform:uppercase; }
-  .done .bar .p{ height:4px; border-radius:0; } .done .bar .p i{ border-radius:0; }
-  .grp .gt{ font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:.1em; color:var(--accent); }
-  .grp button.gt{ display:flex; align-items:center; gap:10px; width:100%; background:none; border:none; padding:6px 0; margin-bottom:4px; cursor:pointer; text-align:left; }
-  .grp .gt .gn{ flex:1; }
-  .grp .gt .gc{ color:var(--muted); letter-spacing:.04em; font-variant-numeric:tabular-nums; }
-  .grp .gt .gc.ok{ color:var(--green); }
-  .grp .gt .chev{ color:var(--muted); font-size:13px; transition:transform .15s ease; }
-  .grp.closed .gt .chev{ transform:rotate(-90deg); }
-  .grp.closed .task{ display:none; }
-  .task .box{ border-radius:1mm; border-width:2px; border-color:#b9b0a2; }
-  .task .lbl{ font-weight:500; font-size:17px; }
+  .empty h2, .pin h2, .cfg h2{ font:700 22pt/1 Archivo,sans-serif; letter-spacing:-.015em; }
   .restart, .addtask-btn, .addtask-input, .addtask-ok{ border-radius:1.5mm; }
   .restart, .addtask-btn{ font:700 8.5pt/1.1 'IBM Plex Mono',monospace; letter-spacing:.06em; text-transform:uppercase; padding:15px; }
 
@@ -606,19 +559,9 @@ async function removePending(t){
   LOCAL_EXTRA = LOCAL_EXTRA.filter(r=>r!==t);
   render();
 }
-async function toggleRow(row){
-  // cada toque: sin marcar → ✓ hecho → ✗ no hecho → sin marcar (igual que Tareas del día)
-  const conNo = "no_hecho" in row;   // sin la migración 024: solo hecho / sin marcar
-  if(row.done){ row.done=false; if(conNo) row.no_hecho=true; }
-  else if(row.no_hecho) row.no_hecho=false;
-  else { row.done=true; buzz(12); }
-  render();
-  if(sb){ try{ await sb.from(TABLE).update(conNo ? {done:row.done, no_hecho:!!row.no_hecho} : {done:row.done}).eq("id",row.id); }catch(e){} }
-}
-async function updateComment(row, val){
-  row.comment = (val||"").trim() || null;
-  render();
-  if(sb && row.id!=null){ try{ await sb.from(TABLE).update({comment:row.comment}).eq("id",row.id); }catch(e){} }
+async function saveRow(row, cambios){
+  if(!sb || !Array.isArray(SHARED) || row.id==null) return;   // lista local (sin conexión): no se guarda en la base
+  try{ await sb.from(TABLE).update(cambios).eq("id",row.id); }catch(e){}
 }
 
 /* ---- Supabase: ítems editables ---- */
@@ -769,7 +712,7 @@ function render(){
   const tsc = prevTbl ? prevTbl.scrollTop : 0;
   app.innerHTML="";
   const w=el("div",{cls:"wrap"});
-  if(state==="load") w.append(el("div",{cls:"topbar"}, homeBar()), el("div",{cls:"cargando",text:"Cargando…"}));
+  if(state==="load") w.append(cab("Mise and Please"), el("div",{cls:"cargando",text:"Cargando…"}));
   else if(state==="chequeo") chequeo(w);
   else if(state==="pin") pin(w);
   else if(state==="config") config(w);
@@ -1206,11 +1149,10 @@ function openSelect(col, idx, anchor){
 /* ---------- CHEQUEO: tabla Ítem · Listo · Producir. Hay que responder todos los ítems para poder terminar ---------- */
 function chequeo(w){
   w.className="wrap chequeo";
-  const go=el("button",{cls:"btn"}), cnt=el("span",{cls:"qcnt"});
+  const go=el("button",{cls:"btn"});
   const rows=[];
   const paint=()=>{
     const f=DECK.filter(d=>!d.status).length;
-    cnt.textContent=`${DECK.length-f} / ${DECK.length}`;
     go.textContent = f ? "Faltan "+f : "Terminar";
     go.classList.toggle("falta",f>0);
   };
@@ -1239,10 +1181,10 @@ function chequeo(w){
     await publishList(); clearDraft(); state="done"; render();
   });
   paint();
-  w.append(el("div",{cls:"head"}, homeBar(), el("div",{cls:"qtit"}, el("h2",{text:"Mise and Please"}), cnt)), list, el("div",{cls:"foot"}, go));
+  w.append(cab("Mise and Please"), list, el("div",{cls:"foot"}, go));
 }
 function chkRow(d,sub,onChange){
-  const main=el("div",{cls:"qi"}, el("div",{text:d.txt}), d.desc ? el("div",{cls:"qd",text:d.desc}) : null);
+  const main=itemCell(d.txt, d.desc);
   const bt=(st,txt,nom)=>el("button",{cls:"qc "+st,type:"button",text:txt,"aria-label":nom+": "+d.txt,onClick:()=>{
     d.status = d.status===st ? null : st;
     if(d.status!=="producir") d.comment=null;
@@ -1254,13 +1196,14 @@ function chkRow(d,sub,onChange){
   const paint=()=>{
     [[bl,"listo"],[bp,"producir"]].forEach(([b,st])=>{ const on=d.status===st; b.classList.toggle("on",on); b.setAttribute("aria-pressed",String(on)); });
     const c=main.querySelector(".cwrap");
-    if(d.status==="producir"){ if(!c) main.appendChild(commentAffordance(d)); } else if(c) c.remove();
+    if(d.status==="producir"){ if(!c) main.appendChild(commentAffordance(d,saveDraft)); } else if(c) c.remove();
   };
   paint();
   return row;
 }
 
-function commentAffordance(item){
+function itemCell(txt,desc){ return el("div",{cls:"qi"}, el("div",{text:txt}), desc ? el("div",{cls:"qd",text:desc}) : null); }
+function commentAffordance(item,onSave){
   const wrap=el("div",{cls:"cwrap"});
   noBubble(wrap);
   function paint(){
@@ -1277,7 +1220,7 @@ function commentAffordance(item){
     wrap.innerHTML="";
     const inp=el("input",{cls:"cinput",type:"text",value:item.comment||"",placeholder:"Ej: hacer 5"});
     noBubble(inp);
-    const save=()=>{ item.comment=inp.value.trim()||null; paint(); saveDraft(); };
+    const save=()=>{ item.comment=inp.value.trim()||null; paint(); onSave(); };
     inp.addEventListener("keydown",ev=>{ if(ev.key==="Enter"){ ev.preventDefault(); inp.blur(); } });
     inp.addEventListener("blur",save);
     wrap.appendChild(inp);
@@ -1288,144 +1231,51 @@ function commentAffordance(item){
 }
 
 /* ---------- DONE ---------- */
-function done(w){ if(Array.isArray(SHARED)) doneShared(w); else doneLocal(w); }
+/* encabezado: flecha para volver · título · (cuenta) · ⚙ */
+function cab(titulo, extra){
+  return el("div",{cls:"cab"},
+    el("a",{cls:"volver",href:"../protocolos/","aria-label":"Volver a Tareas",html:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>'}),
+    el("h2",{text:titulo}), extra,
+    el("button",{cls:"gear","aria-label":"Configuración",text:"⚙",onClick:openPin}));
+}
 
-/* secciones desplegables: cada dispositivo recuerda cuáles dejó cerradas */
-const CLOSED_KEY = "mise:secciones-cerradas";
-function readClosed(){ try{ const v=JSON.parse(localStorage.getItem(CLOSED_KEY)); return Array.isArray(v)? v : []; }catch(e){ return []; } }
-function setClosed(key, closed){
-  const set=new Set(readClosed()); closed ? set.add(key) : set.delete(key);
-  try{ localStorage.setItem(CLOSED_KEY, JSON.stringify([...set])); }catch(e){}
-}
-function groupBox(key, n){
-  const cnt=el("span",{cls:"gc"});
-  const head=el("button",{cls:"gt",type:"button"}, el("span",{cls:"gn",text:key}), cnt, el("span",{cls:"chev",text:"▾"}));
-  const gd=el("div",{cls:"grp"+(readClosed().includes(key)?" closed":"")}, head);
-  head.addEventListener("click",()=>{ const c=gd.classList.toggle("closed"); setClosed(key,c); });
-  gd._upd=()=>{ const k=gd.querySelectorAll(".task.on,.task.miss").length; cnt.textContent=`${k} / ${n}`; cnt.classList.toggle("ok", k===n); };
-  return gd;
-}
-function homeBar(){ return el("div",{cls:"hbar"}, el("a",{cls:"home-link",href:"../protocolos/",text:"← Tareas"}),
-  el("button",{cls:"gear","aria-label":"Configuración",text:"⚙",onClick:openPin})); }
-
-function taskRow(t, isOn, onToggle){
-  const row=el("div",{cls:"task"+(isOn?" on":"")+(t.no_hecho?" miss":"")},
-    el("div",{cls:"box",html:'<svg viewBox="0 0 24 24"><path d="M4 12l6 6L20 5"/></svg>'})
-  );
-  const info=el("div",{});
-  info.appendChild(el("div",{cls:"lbl",text:t.txt}));
-  const desc = t.desc || (DECK.find(d=>d.cat===t.cat && d.txt===t.txt)||{}).desc;
-  if(desc) info.appendChild(el("div",{cls:"tdesc",text:desc}));
-  info.appendChild(commentEditable(t));
-  row.appendChild(info);
-  row.addEventListener("click",onToggle);
-  return row;
-}
-function commentEditable(t){
-  const box=el("div",{cls:"cmt"});
-  noBubble(box);
-  function paint(){
-    box.innerHTML="";
-    if(t.comment){
-      box.appendChild(el("span",{cls:"ct",text:t.comment}));
-      box.appendChild(el("button",{cls:"pen",text:"✎",onClick:edit}));
-    } else {
-      box.appendChild(el("button",{cls:"addc",text:"＋ comentario",onClick:edit}));
-    }
+/* tabla Ítem · Hecho · No hecho (mismo formato que el chequeo) */
+function done(w){
+  w.className="wrap chequeo";
+  const tareas = Array.isArray(SHARED) ? SHARED : DECK.filter(d=>d.status==="producir").concat(LOCAL_EXTRA);
+  const foot=el("div",{cls:"foot"}, el("button",{cls:"restart",text:"Volver a empezar",onClick:restart}));
+  const cnt=el("span",{cls:"qcnt"});
+  const head=cab("Producción", cnt);
+  if(tareas.length===0){
+    w.append(head, el("div",{cls:"empty"}, el("div",{cls:"big",text:"✅"}), el("h2",{text:"¡Todo listo!"}), el("p",{text:"No quedó nada para producir hoy."})), foot);
+    return;
   }
-  function edit(e){
-    if(e) e.stopPropagation();
-    box.innerHTML="";
-    const inp=el("input",{cls:"cinput",type:"text",value:t.comment||"",placeholder:"Ej: hacer 8"});
-    noBubble(inp);
-    const save=()=>{ updateComment(t, inp.value); };
-    inp.addEventListener("keydown",ev=>{ if(ev.key==="Enter"){ ev.preventDefault(); inp.blur(); } });
-    inp.addEventListener("blur",save);
-    box.appendChild(inp);
-    setTimeout(()=>{ try{inp.focus()}catch(e){} },30);
-  }
+  const count=()=>{ cnt.textContent=`${tareas.filter(t=>t.done||t.no_hecho).length} / ${tareas.length}`; };
+  const list=el("div",{cls:"list"}), tabla=el("div",{cls:"qt",role:"table"});
+  const cats=[];
+  sortGrouped(tareas).forEach(t=>{ const k=catLabel(t.cat); let c=cats.find(x=>x.k===k); if(!c) cats.push(c={k,items:[]}); c.items.push(t); });
+  cats.forEach(c=>{
+    tabla.appendChild(el("section",{cls:"qsec"},
+      el("div",{cls:"qr qh"}, el("div",{cls:"qi",text:c.k}), el("div",{cls:"qc",text:"Hecho"}), el("div",{cls:"qc",text:"No hecho"})),
+      c.items.map(t=>prodRow(t,count))));
+  });
+  list.appendChild(tabla);
+  count();
+  w.append(head,list,foot);
+}
+function prodRow(t,onChange){
+  const main=itemCell(t.txt, t.desc || (DECK.find(d=>d.cat===t.cat && d.txt===t.txt)||{}).desc);
+  main.appendChild(commentAffordance(t, ()=>saveRow(t,{comment:t.comment})));
+  const bt=(k,cls,txt,nom)=>el("button",{cls:"qc "+cls,type:"button",text:txt,"aria-label":nom+": "+t.txt,onClick:()=>{
+    const on=!t[k];   // tocar la marcada la deja sin marcar
+    t.done = k==="done" && on; t.no_hecho = k==="no_hecho" && on;
+    if(on) buzz(12);
+    paint(); onChange(); saveRow(t,{done:t.done, no_hecho:t.no_hecho});
+  }});
+  const bs=bt("done","listo","✓","Hecho"), bn=bt("no_hecho","nohecho","✗","No hecho");
+  const paint=()=>[[bs,!!t.done],[bn,!!t.no_hecho]].forEach(([b,on])=>{ b.classList.toggle("on",on); b.setAttribute("aria-pressed",String(on)); });
   paint();
-  return box;
-}
-
-function doneShared(w){
-  w.className="wrap done";
-  const tareas = SHARED;
-  if(tareas.length===0){
-    w.appendChild(el("div",{cls:"topbar"}, homeBar()));
-    w.appendChild(el("div",{cls:"empty"},
-      el("div",{cls:"big",text:"✅"}), el("h2",{text:"¡Todo listo!"}),
-      el("p",{text:"No quedó nada para producir hoy."})));
-    w.appendChild(el("div",{cls:"foot"}, el("button",{cls:"restart",text:"Volver a empezar",onClick:restart})));
-    return;
-  }
-  const fecha=new Date().toLocaleDateString("es-UY",{weekday:"long",day:"numeric",month:"long"});
-  const bar=el("div",{cls:"bar"}, el("div",{cls:"p"},el("i",{})), el("div",{cls:"n"}));
-  const head=el("div",{cls:"head"}, homeBar(),
-    el("div",{cls:"eyebrow",text:"Lista de producción"}),
-    el("h2",{text:"A producir"}),
-    el("div",{cls:"date",text:fecha.charAt(0).toUpperCase()+fecha.slice(1)}), bar);
-  const list=el("div",{cls:"list"});
-  const total=tareas.length;
-  function updateBar(){
-    const n=tareas.filter(t=>t.done||t.no_hecho).length;
-    bar.querySelector("i").style.width=(n/total*100)+"%";
-    bar.querySelector(".n").textContent=`${n} / ${total}`;
-  }
-  const groups=[];
-  sortGrouped(tareas).forEach(t=>{ const k=catLabel(t.cat); let g=groups.find(x=>x.key===k); if(!g){ g={key:k,items:[]}; groups.push(g);} g.items.push(t); });
-  groups.forEach(g=>{
-    const gd=groupBox(g.key, g.items.length);
-    g.items.forEach(t=> gd.appendChild(taskRow(t, !!t.done, ()=>toggleRow(t))));
-    gd._upd();
-    list.appendChild(gd);
-  });
-  const foot=el("div",{cls:"foot"}, el("button",{cls:"restart",text:"Volver a empezar",onClick:restart}));
-  w.append(head,list,foot); updateBar();
-}
-
-function doneLocal(w){
-  w.className="wrap done";
-  const tareas=DECK.filter(d=>d.status==="producir").concat(LOCAL_EXTRA);
-  if(tareas.length===0){
-    w.appendChild(el("div",{cls:"topbar"}, homeBar()));
-    w.appendChild(el("div",{cls:"empty"},
-      el("div",{cls:"big",text:"✅"}), el("h2",{text:"¡Todo listo!"}),
-      el("p",{text:"No quedó nada para producir hoy."})));
-    w.appendChild(el("div",{cls:"foot"}, el("button",{cls:"restart",text:"Volver a empezar",onClick:restart})));
-    return;
-  }
-  const fecha=new Date().toLocaleDateString("es-UY",{weekday:"long",day:"numeric",month:"long"});
-  const bar=el("div",{cls:"bar"}, el("div",{cls:"p"},el("i",{})), el("div",{cls:"n"}));
-  const head=el("div",{cls:"head"}, homeBar(),
-    el("div",{cls:"eyebrow",text:"Lista de producción"}),
-    el("h2",{text:"A producir"}),
-    el("div",{cls:"date",text:fecha.charAt(0).toUpperCase()+fecha.slice(1)}), bar);
-  const list=el("div",{cls:"list"});
-  const done_state={}; let total=tareas.length;
-  function updateBar(){
-    const n=Object.values(done_state).filter(Boolean).length;
-    bar.querySelector("i").style.width=(n/total*100)+"%";
-    bar.querySelector(".n").textContent=`${n} / ${total}`;
-  }
-  const groups=[];
-  sortGrouped(tareas).forEach(t=>{ const k=catLabel(t.cat); let g=groups.find(x=>x.key===k); if(!g){ g={key:k,items:[]}; groups.push(g);} g.items.push(t); });
-  groups.forEach(g=>{
-    const gd=groupBox(g.key, g.items.length);
-    g.items.forEach(t=>{
-      const row=taskRow(t, !!done_state[t.id], ()=>{
-        done_state[t.id]=!done_state[t.id];
-        row.classList.toggle("on",done_state[t.id]);
-        if(done_state[t.id]) buzz(12);
-        updateBar(); gd._upd();
-      });
-      gd.appendChild(row);
-    });
-    gd._upd();
-    list.appendChild(gd);
-  });
-  const foot=el("div",{cls:"foot"}, el("button",{cls:"restart",text:"Volver a empezar",onClick:restart}));
-  w.append(head,list,foot); updateBar();
+  return el("div",{cls:"qr"}, main, bs, bn);
 }
 
 init();

@@ -204,11 +204,6 @@
   .mono{ font-family:'IBM Plex Mono',monospace; }
 
   /* inicio: link a Inicio + engranaje, y encabezado con raya azul */
-  .hbar{ display:flex; align-items:center; justify-content:space-between; margin-bottom:4mm; flex-shrink:0; }
-  .home-link{ display:inline-flex; align-items:center; gap:1.6mm; font:700 8.5pt/1.1 'IBM Plex Mono',monospace;
-    letter-spacing:.04em; text-transform:uppercase; color:var(--muted); text-decoration:none; }
-  .home-link:hover{ color:var(--accent); }
-  .hbar .gear{ position:static; }
   header.top{ border-bottom:1mm solid var(--accent); padding-bottom:3mm; margin-bottom:6mm; flex-shrink:0;
     display:flex; align-items:flex-end; justify-content:space-between; gap:3mm; flex-wrap:wrap; }
   header.top h1{ margin:0; font:700 24pt/1 Archivo,sans-serif; letter-spacing:-.015em; color:var(--ink); }
@@ -266,7 +261,10 @@
   .synced{ font-family:'IBM Plex Mono',monospace; letter-spacing:.03em; }
 
   /* registro + horario (desde / hasta) */
-  .hbtns{ display:flex; gap:8px; }
+  .cab{ display:flex; align-items:center; gap:10px; flex-shrink:0; margin:0 -16px 5mm; padding:0 16px 14px; border-bottom:1mm solid var(--accent); }
+  .cab h1{ flex:1; min-width:0; margin:0; font:700 18pt/1.05 Archivo,sans-serif; letter-spacing:-.015em; }
+  .cab .gear{ position:static; flex:none; }
+  .cab .iconbtn{ flex:none; display:grid; place-items:center; }
   .plim{ font:700 8pt/1.2 'IBM Plex Mono',monospace; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); margin-top:6px; }
   .plim.off{ color:var(--amber); }
   .lockmsg{ margin:10px 0 4px; padding:11px 13px; border:1px solid #e6c9b3; background:#fbf1e8; color:var(--amber);
@@ -1098,18 +1096,14 @@ function renderHome(wrap){
   wrap.style.height = "100dvh";
   wrap.style.display = "flex";
   wrap.style.flexDirection = "column";
-  wrap.style.padding = "calc(env(safe-area-inset-top) + 22px) 16px calc(env(safe-area-inset-bottom) + 18px)";
+  wrap.style.padding = "calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 18px)";
   wrap.style.position = "relative";
   wrap.style.overflow = "hidden";
-  wrap.appendChild(el("div", { cls:"hbar" },
-    el("a",{cls:"home-link",href:"../",text:"← Inicio"}),
-    el("div",{cls:"hbtns"},
-      el("button",{cls:"gear","aria-label":"Registro",title:"Registro de protocolos",text:"📋",onClick:function(){ openPin("registro"); }}),
-      el("button",{cls:"gear","aria-label":"Configuración",text:"⚙",onClick:function(){ openPin("config"); }})
-    )
-  ));
-  wrap.appendChild(el("header", { cls:"top" },
-    el("h1", { text:"Tareas" })
+  wrap.appendChild(el("header", { cls:"cab" },
+    el("a", { cls:"iconbtn", href:"../", "aria-label":"Volver al inicio" }, icon("arrow", 20, "#6B6155")),
+    el("h1", { text:"Tareas" }),
+    el("button",{cls:"gear","aria-label":"Registro",title:"Registro de protocolos",text:"📋",onClick:function(){ openPin("registro"); }}),
+    el("button",{cls:"gear","aria-label":"Configuración",text:"⚙",onClick:function(){ openPin("config"); }})
   ));
 
   wrap.appendChild(yoBar());
