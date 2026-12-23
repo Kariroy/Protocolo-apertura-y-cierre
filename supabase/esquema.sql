@@ -327,6 +327,7 @@ create table public.rutinas (
   position integer not null default 0,
   creada date not null default (now() at time zone 'America/Montevideo')::date,
   fecha date,                                  -- 023: tarea suelta del encargado (solo ese día); null = fija
+  seccion text,                                -- 031: sección dentro de Tareas del día (igual a una categoría de Mise, o propia)
   updated_at timestamp with time zone not null default now(),
   constraint rutinas_pkey primary key (id)
 );

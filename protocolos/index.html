@@ -328,7 +328,23 @@
   .rt-wd.sel{ background:var(--accent); border-color:var(--accent); color:#fff; }
   .rt-wd.sel .l{ color:#dbe5f4; }
   .rt-wd.future{ opacity:.55; }
-  .rts .rlist{ flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:6px 16px 16px; }
+  .rts .rlist{ flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:0 0 16px; }
+  .rts .rlist > .rt-sec, .rts .rlist > .sec{ margin-left:16px; margin-right:16px; }
+  /* tabla Ítem · Hecho · No hecho (igual que en Mise) */
+  .qrol{ display:flex; align-items:center; justify-content:space-between; width:100%; min-height:48px; padding:0 16px; border:0; border-bottom:1px solid var(--accent); border-radius:0; background:var(--accent); color:#fff; font:700 16px Archivo,sans-serif; cursor:pointer; }
+  .qrol + .qrol{ border-top:1px solid #fff; } .qrol.ok{ background:var(--green); border-color:var(--green); } .qrol small{ font:700 12px 'IBM Plex Mono',monospace; }
+  .qr{ display:grid; grid-template-columns:minmax(0,1fr) 62px 62px; border-bottom:1px solid #d5ccb9; background:var(--card); }
+  .qr > * + *{ border-left:1px solid #d5ccb9; }
+  .qi{ display:flex; align-items:center; min-width:0; padding:10px 4px 10px 16px; font:500 16px/1.25 Archivo,sans-serif; }
+  .qtx{ flex:1; min-width:0; overflow-wrap:anywhere; }
+  .qr.lista .qtx{ color:var(--muted); }
+  .qr.qh{ position:sticky; top:0; z-index:2; background:#efe8da; border-bottom:1px solid #b9b0a2; }
+  .qr.qh .qi{ font-weight:700; font-size:14px; }
+  .qr.qh .qc{ display:grid; place-items:center; font:700 10px 'IBM Plex Mono',monospace; text-transform:uppercase; color:var(--muted); text-align:center; }
+  button.qc{ min-height:48px; padding:0; border:0; border-left:1px solid #d5ccb9; border-radius:0; background:transparent; color:#c4baa7; font:700 17px 'IBM Plex Mono',monospace; cursor:pointer; }
+  button.qc.listo.on{ background:var(--green); color:#fff; } button.qc.nohecho.on{ background:#b3261e; color:#fff; } button.qc:disabled{ opacity:.4; cursor:default; }
+  .qd{ margin-top:2px; font-size:13px; line-height:1.3; font-weight:400; color:var(--muted); } .qnota{ margin-top:2px; font-size:13px; font-weight:600; color:var(--amber); }
+  .qico{ flex:none; width:34px; min-height:36px; display:grid; place-items:center; padding:0; border:0; background:none; color:var(--accent); font-size:17px; text-decoration:none; cursor:pointer; }
   .rt-sec{ margin-top:14px; }
   .rt-sec-h{ font:700 8.5pt/1 'IBM Plex Mono',monospace; letter-spacing:.07em; text-transform:uppercase; color:var(--muted);
     padding-bottom:6px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; }
@@ -982,8 +998,42 @@ async function marcarRolesOk(rols){
 
 /* ---- estado de hoy para el inicio (Apertura, Cierre y Mise) ---- */
 var HOME_MISE = lsGet("mise-hoy");
+/* ---------- lo que salió del chequeo de Mise (mise_lista de hoy): se marca en Tareas del día, en el rol que hace la mise ---------- */
+var PROD = lsGet("prod") || { dia:"", rows:[], cats:[], desc:{} }, _prodAt = 0, _prodT = null;
+async function prodFetch(){
+  if(!sb || ACCESO.secciones.indexOf("mise") < 0) return;
+  var dia = todayStr();
+  try{
+    var x = await Promise.all([
+      sb.from("mise_lista").select("*").gte("created_at", dia + "T00:00:00-03:00").order("position"),
+      sb.from("mise_items").select("cat,txt,descripcion").order("position")
+    ]);
+    if(x[0].error || x[1].error) return;
+    if(Date.now() - _prodAt < 1500){ prodSoon(1600); return; }   // hay una marca propia en camino
+    var cats = [], desc = {};
+    x[1].data.forEach(function(i){ if(i.cat && cats.indexOf(i.cat) < 0) cats.push(i.cat); if(i.descripcion) desc[i.cat + "|" + i.txt] = i.descripcion; });
+    PROD = { dia:dia, rows:x[0].data.filter(function(f){ return f.cat !== "Tareas de hoy" && f.cat !== "Agregados"; }), cats:cats, desc:desc };
+    lsSet("prod", PROD);
+    if(state.screen === "home" || state.screen === "rutinas") rtRender();
+  }catch(e){}
+}
+function prodSoon(ms){ clearTimeout(_prodT); _prodT = setTimeout(prodFetch, ms || 400); }
+function prodRol(){ return sortRoles(YO).filter(function(id){ var g = rtRolById(id); return g && g.mise; })[0] || null; }
+function prodDe(d){ return (prodRol() && PROD.dia === todayStr() && rtKey(d) === rtKey(rtToday())) ? PROD.rows : []; }
+async function prodGuardar(f, cambios){
+  Object.assign(f, cambios); _prodAt = Date.now(); lsSet("prod", PROD); rtRender();
+  try{ var x = await sb.from("mise_lista").update(cambios).eq("id", f.id); if(x.error) throw x.error; RT.err = false; }
+  catch(e){ RT.err = true; rtRender(); prodSoon(1600); }
+  _prodAt = Date.now();
+}
+/* avance del día: cuenta lo resuelto (hecho o no hecho), fijas + lo que hay que producir */
+function tdCuenta(d, rol){
+  var rs = rtFor(d, rol), ps = !rol || rol === prodRol() ? prodDe(d) : [];
+  return { n:rs.length + ps.length, h:rs.filter(function(r){ return rtIsDone(d, r) || rtIsMiss(d, r); }).length + ps.filter(function(f){ return f.done || f.no_hecho; }).length };
+}
 async function homeFetch(){
   if(!sb) return;
+  prodFetch();
   var dia = todayStr();
   try{
     var res = await Promise.all([
@@ -1020,9 +1070,9 @@ function homeEstado(k){
 function miseEstado(){
   var m = HOME_MISE;
   if(!m || m.dia !== todayStr() || !(m.hecha || m.total)) return { txt:"Sin hacer", ok:false, completa:false };
-  if(!m.total) return { txt:"Chequeo hecho · nada para producir", ok:true, completa:true };
+  if(!m.total) return { txt:"Chequeo hecho", ok:true, completa:true };
   var no = m.no || 0;
-  return { txt:"Chequeo hecho · " + m.done + " de " + m.total + " producidos" + (no ? " · " + no + " no" : ""), ok:true, completa:m.done + no >= m.total };
+  return { txt:"Chequeo hecho", ok:true, completa:m.done + no >= m.total };
 }
 
 /* ---- pasos del día: Apertura → Mise and Please → Tareas del día. Devuelve qué falta para abrir el bloque (null = abierto).
@@ -1044,7 +1094,7 @@ function trabar(card, falta){
 }
 
 async function init(){
-  state.screen = location.hash === "#ajustes" ? "ajustes" : "home";   // Mise vuelve acá al salir de sus ajustes
+  state.screen = location.hash === "#ajustes" ? "ajustes" : location.hash === "#tareas" ? "rutinas" : "home";   // #tareas: al terminar el chequeo de Mise. Mise vuelve acá al salir de sus ajustes
   if(location.hash) history.replaceState(null, "", location.pathname);
   loadCache();                       // ítems y horarios de la última vez: se ve al instante
   rtLoadCache();                     // rutinas de la última vez (para la tarjeta de Rutinas del inicio)
@@ -1401,7 +1451,7 @@ function renderHome(wrap){
   }
   function miseCard(){
     var est = miseEstado();
-    return pasoCard(el("button", { cls:"rt-card"+(est.completa ? " dim" : ""), onClick:function(){ location.href = "../mise/"; } }), est.ok, "☰", "Lista de Mise and Please", est.txt);
+    return pasoCard(el("button", { cls:"rt-card"+(est.ok ? " dim" : ""), onClick:function(){ location.href = "../mise/"; } }), est.ok, "☰", "Lista de Mise and Please", est.txt);
   }
   /* el día en orden: Apertura → Mise and Please → Tareas del día → Cierre (cada bloque, solo si tus roles tienen algo) */
   function cfgProto(k){ return function(){ conPermiso(function(){ enterConfig(k, "home"); }); }; }
@@ -2176,15 +2226,14 @@ function rtFor(d, rol){
   });
 }
 function rtProgress(d, rol){
-  var rs = rtFor(d, rol); if(!rs.length) return null;
-  return Math.round(rs.filter(function(r){ return rtIsDone(d, r); }).length * 100 / rs.length);
+  var c = tdCuenta(d, rol); return c.n ? Math.round(c.h * 100 / c.n) : null;
 }
 
 /* ---- datos: caché local + Supabase ---- */
 function rtNorm(r){
   return { id:r.id, rol:r.rol || RT_MAIN, nombre:r.nombre || "Rutina", dias:r.dias || [], mes_dias:(r.mes_dias && r.mes_dias.length) ? r.mes_dias : null,
     nth:r.nth || null, momento:r.momento || "libre", hora:r.hora || "", pasa:+r.pasa || 0, notas:r.notas || "", position:+r.position || 0,
-    creada:r.creada ? String(r.creada).slice(0,10) : rtKey(rtToday()), fecha:r.fecha ? String(r.fecha).slice(0,10) : null };
+    seccion:r.seccion || "", creada:r.creada ? String(r.creada).slice(0,10) : rtKey(rtToday()), fecha:r.fecha ? String(r.fecha).slice(0,10) : null };
 }
 function rtSaveCache(){ lsSet("rt", { roles:RT.roles, rutinas:RT.rutinas, done:RT.done }); }
 function rtLoadCache(){
@@ -2225,6 +2274,7 @@ function rtStartRealtime(){
   try{
     rtChannel = sb.channel("rutinas")
       .on("postgres_changes", { event:"*", schema:"public", table:"rutinas_marcas" }, function(){ rtFetchSoon(500); })
+      .on("postgres_changes", { event:"*", schema:"public", table:"mise_lista" }, function(){ prodSoon(500); })
       .on("postgres_changes", { event:"*", schema:"public", table:"rutinas" }, function(){ rtFetchSoon(500); })
       .on("postgres_changes", { event:"*", schema:"public", table:"rutinas_roles" }, function(){ rtFetchSoon(500); })
       .subscribe();
@@ -2246,7 +2296,7 @@ async function rtWrite(fn){
 }
 function rtRowOut(r){
   return { id:r.id, rol:r.rol, nombre:r.nombre, dias:r.dias, mes_dias:r.mes_dias, nth:r.nth, momento:r.momento, hora:r.hora,
-    pasa:r.pasa, notas:r.notas || null, position:r.position, creada:r.creada, fecha:r.fecha || null, updated_at:new Date().toISOString() };
+    pasa:r.pasa, notas:r.notas || null, position:r.position, creada:r.creada, seccion:r.seccion || null, fecha:r.fecha || null, updated_at:new Date().toISOString() };
 }
 
 /* ---- PIN para editar (una vez por sesión) ---- */
@@ -2258,7 +2308,7 @@ function rtAsk(o, onOk){
   var err = el("div",{cls:"rt-err"});
   var ok = function(){
     var v = inp ? inp.value.replace(/\s+/g," ").trim() : true;
-    if(inp && !v){ err.textContent = o.pin ? "Ingresá el PIN." : "Poné un nombre."; return; }
+    if(inp && !v && !o.vacio){ err.textContent = o.pin ? "Ingresá el PIN." : "Poné un nombre."; return; }
     var msg = onOk(v);
     if(typeof msg === "string"){ err.textContent = msg; if(inp){ inp.value = o.pin ? "" : inp.value; inp.focus(); } return; }
     close();
@@ -2285,18 +2335,16 @@ function pasoCard(card, ok, ic, titulo, estado, extra){
   return card;
 }
 function rtHomeCard(){
-  var t = rtToday(), rs = rtFor(t);
-  if(!rs.length && !rtEsEncargado()) return null;
-  var hechas = rs.filter(function(r){ return rtIsDone(t, r); }).length;
-  var ok = rs.length > 0 && hechas === rs.length;
-  var sub = !rs.length ? "Nada para hoy" : hechas + " de " + rs.length + " hechas hoy";
-  var card = pasoCard(el("button", { cls:"rt-card"+(ok ? " dim" : ""), onClick:openRutinas }), ok, "↻", "Tareas del día", sub);
-  if(rs.length) card.insertBefore(el("div", { cls:"pc", text: Math.round(hechas*100/rs.length) + "%" }), card.lastChild);
+  var c = tdCuenta(rtToday());
+  if(!c.n && !rtEsEncargado()) return null;
+  var ok = c.n > 0 && c.h === c.n;
+  var card = pasoCard(el("button", { cls:"rt-card"+(ok ? " dim" : ""), onClick:openRutinas }), ok, "↻", "Tareas del día", c.n ? c.h + " de " + c.n : "Nada para hoy");
+  if(c.n) card.insertBefore(el("div", { cls:"pc", text: Math.round(c.h*100/c.n) + "%" }), card.lastChild);
   return card;
 }
 var rtVolver = "home";
 function salirRutinas(){ var a = rtVolver; rtVolver = "home"; rtAllView = false; if(a === "home") goHome(); else irA(a); }
-function openRutinas(){ rtCur = rtToday(); state.screen = "rutinas"; render(); rtFetchSoon(10); }
+function openRutinas(){ rtCur = rtToday(); state.screen = "rutinas"; render(); rtFetchSoon(10); prodSoon(10); }
 
 /* ---- pantalla de Rutinas ---- */
 function renderRutinas(wrap){
@@ -2306,7 +2354,7 @@ function renderRutinas(wrap){
   var p = rtProgress(cur);
 
   /* vista: las de tus roles (por día) o todas; también los roles */
-  var sel = el("select", { cls:"rt-rol", "aria-label":"Vista" });
+  var sel = el("select", { cls:"rt-rol solo-admin", "aria-label":"Vista" });
   sel.appendChild(el("option", { value:"+mine", text:"Tus roles" }));
   sel.appendChild(el("option", { value:"+all", text:"☰ Todas las tareas" }));
   sel.appendChild(el("option", { disabled:true, text:"──────────" }));
@@ -2350,30 +2398,17 @@ function renderRutinas(wrap){
   ));
   wrap.querySelector(".rt-ring").style.setProperty("--p", p || 0);
 
-  /* lista agrupada SOLO por rol (los de este dispositivo), de menor a mayor, en secciones plegables */
+  /* una tabla por rol (plegable si hay más de uno) y adentro por secciones: lo que salió de la mise y las fijas, juntas */
   var list = el("div", { cls:"rlist" });
-  var rs = rtFor(cur);
-  if(!YO.length){
-    list.appendChild(el("div", { cls:"rt-empty", text:"Elegí tu rol en Ajustes → Estoy como." }));
-  } else if(!rs.length){
-    list.appendChild(el("div", { cls:"rt-empty", text:"No hay tareas de tus roles para este día." }));
-  } else {
-    if(isFuture) list.appendChild(el("div", { cls:"rt-msg", text:"Día futuro: se puede ver, pero no marcar." }));
-    if(p === 100) list.appendChild(el("div", { cls:"rt-cheer", text:"✓ ¡Tu parte del día está completa!" }));
-    sortRoles(YO).forEach(function(rol){
-      var items = rs.filter(function(r){ return (r.rol || RT_MAIN) === rol; });
-      if(!items.length) return;
-      var nd = items.filter(function(r){ return rtIsDone(cur, r); }).length, ok = nd === items.length;
-      var sk = "td:" + rol, open = (sk in SEC_OPEN) ? SEC_OPEN[sk] : !ok;
-      var sec = el("div", { cls:"sec" + (open ? " open" : "") + (ok ? " ok" : "") });
-      sec.appendChild(el("button", { cls:"sec-h", onClick:function(){ SEC_OPEN[sk] = !open; render(); } },
-        el("span", { cls:"sec-t", text:rolNombre(rol) }),
-        el("span", { cls:"sec-n", text:(ok ? "✓ " : "") + nd + "/" + items.length }),
-        el("span", { cls:"sec-c", text: open ? "▲" : "▼" })));
-      if(open) items.forEach(function(r){ sec.appendChild(rtItemEl(r, cur, isFuture)); });
-      list.appendChild(sec);
-    });
-  }
+  var roles = sortRoles(YO).filter(function(rol){ return tdCuenta(cur, rol).n; });
+  if(!YO.length) list.appendChild(el("div", { cls:"rt-empty", text:"Elegí tu rol en Ajustes → Estoy como." }));
+  else if(!roles.length) list.appendChild(el("div", { cls:"rt-empty", text:"No hay tareas para este día." }));
+  roles.forEach(function(rol){
+    var c = tdCuenta(cur, rol), ok = c.h === c.n, sk = "td:" + rol, open = roles.length === 1 || ((sk in SEC_OPEN) ? SEC_OPEN[sk] : !ok);
+    if(roles.length > 1) list.appendChild(el("button", { cls:"qrol"+(ok?" ok":""), "aria-expanded":String(open), onClick:function(){ SEC_OPEN[sk] = !open; render(); } },
+      el("span", { text:rolNombre(rol) }), el("small", { text:(ok ? "✓ " : "") + c.h + "/" + c.n + (open ? "  ▲" : "  ▼") })));
+    if(open) list.appendChild(tdTabla(rol, cur, isFuture));
+  });
   wrap.appendChild(list);
 
   wrap.appendChild(el("div", { cls:"rfoot" },
@@ -2381,8 +2416,62 @@ function renderRutinas(wrap){
       rtEsEncargado() && !isFuture ? el("button", { cls:"btn", text:"＋ Tarea de hoy", onClick:function(){ rtSuelta(cur); } }) : null,
       el("button", { cls:"solo-admin btn"+(rtEsEncargado() && !isFuture ? " ghost" : ""), text:"＋ Tarea fija", onClick:function(){ rtNeedAdmin(function(){ rtOpenEd(null); }); } })
     ),
-    el("div", { cls:"synced"+(sb && !RT.err ? "" : " off"), text: !sb ? "Sin conexión — modo local (no se comparte)" : RT.err ? "No se pudo sincronizar" : "Tareas compartidas en vivo" })
+    sb && !RT.err ? null : el("div", { cls:"synced off", text: sb ? "No se pudo sincronizar" : "Sin conexión" })
   ));
+}
+function tdTabla(rol, d, futuro){
+  var secs = [], tabla = el("div", { cls:"qt", role:"table" });
+  function sec(nom){
+    var k = rtNorm2(nom).trim(), x = secs.filter(function(y){ return y.k === k; })[0];
+    if(!x) secs.push(x = { k:k, nom:nom, filas:[] });
+    return x;
+  }
+  var fijas = rtFor(d, rol), prod = rol === prodRol() ? prodDe(d) : [];
+  PROD.cats.forEach(function(c){   // primero las secciones de la mise, en su orden
+    if(prod.some(function(f){ return f.cat === c; }) || fijas.some(function(r){ return rtNorm2(r.seccion).trim() === rtNorm2(c).trim(); })) sec(c);
+  });
+  prod.forEach(function(f){ sec(f.cat).filas.push(prodFila(f)); });
+  fijas.filter(function(r){ return r.seccion; }).forEach(function(r){ sec(r.seccion).filas.push(fijaFila(r, d, futuro)); });
+  var sin = fijas.filter(function(r){ return !r.seccion; });
+  if(sin.length){ var o = { k:"", nom:secs.length ? "Otras" : "Tareas", filas:[] }; secs.push(o); sin.forEach(function(r){ o.filas.push(fijaFila(r, d, futuro)); }); }
+  secs.forEach(function(x){
+    tabla.appendChild(el("section", null, el("div", { cls:"qr qh" }, el("div",{cls:"qi",text:x.nom}), el("div",{cls:"qc",text:"Hecho"}), el("div",{cls:"qc",text:"No hecho"})), x.filas));
+  });
+  return tabla;
+}
+/* fila de la tabla. estado: "hecha" | "no" | null; tocar la marcada la deja sin marcar */
+function tdFila(nombre, detalles, iconos, estado, poner, fija){
+  function b(e, cls, txt, nom){
+    return el("button", { cls:"qc "+cls+(estado === e ? " on" : ""), type:"button", text:txt, disabled:!!fija, "aria-pressed":String(estado === e), "aria-label":nom+": "+nombre, onClick:function(){ if(estado !== e) buzz(12); poner(estado === e ? null : e); } });
+  }
+  return el("div", { cls:"qr"+(estado ? " lista" : "") },
+    el("div", { cls:"qi" }, el("div", { cls:"qtx" }, el("div",{text:nombre}), detalles), iconos),
+    b("hecha", "listo", "✓", "Hecho"), b("no", "nohecho", "✗", "No hecho"));
+}
+function prodFila(f){
+  var d = PROD.desc[f.cat + "|" + f.txt];
+  var nota = function(){ rtAsk({ title:"Nota de «" + f.txt + "»", input:f.comment || "", placeholder:"Ej.: hacer 5", ok:"Guardar", vacio:true }, function(v){ prodGuardar(f, { comment:v || null }); }); };
+  return tdFila(f.txt, [d ? el("div",{cls:"qd",text:d}) : null, f.comment ? el("div",{cls:"qnota",text:f.comment}) : null],
+    el("button", { cls:"qico", type:"button", "aria-label":"Nota: " + f.txt, text:"✎", onClick:nota }),
+    f.done ? "hecha" : f.no_hecho ? "no" : null, function(e){ prodGuardar(f, { done:e === "hecha", no_hecho:e === "no" }); });
+}
+function fijaFila(r, d, futuro){
+  var from = rtCarryFrom(r, d), link = (r.notas || "").match(/https?:\/\/[^\s<)\]]+/), auto = rtAuto(r);
+  return tdFila(r.nombre, [from ? el("div",{cls:"qnota",text:rtCarryText(from)}) : null, r.hora ? el("div",{cls:"qd",text:r.hora}) : null, r.fecha ? el("div",{cls:"qd",text:"Solo hoy"}) : null], [
+      link ? el("a", { cls:"qico", href:link[0], target:"_blank", rel:"noopener", "aria-label":"Abrir link: " + r.nombre, text:"🔗" }) : null,
+      r.notas ? el("button", { cls:"qico", type:"button", "aria-label":"Ver notas: " + r.nombre, text:"ⓘ", onClick:function(){ rtAsk({ title:r.nombre + "\n\n" + r.notas, ok:"Listo" }, function(){}); } }) : null,
+      r.fecha && rtEsEncargado() ? el("button", { cls:"qico", type:"button", "aria-label":"Borrar: " + r.nombre, text:"✕", onClick:function(){ rtBorrarSuelta(r); } }) : null],
+    rtIsDone(d, r) ? "hecha" : rtIsMiss(d, r) ? "no" : null,
+    function(e){ if(auto) rtAsk({ title:"«" + r.nombre + "» se marca sola cuando se completa ese bloque.", ok:"Entendido" }, function(){}); else rtPoner(r, d, e); }, futuro);
+}
+function rtPoner(r, d, estado){
+  var k = rtKey(d), m = RT.done[k] || (RT.done[k] = {});
+  if(estado) m[r.id] = estado === "hecha" ? true : "x"; else delete m[r.id];
+  if(!Object.keys(m).length) delete RT.done[k];
+  rtWrite(function(){
+    return estado ? sb.from("rutinas_marcas").upsert({ dia:k, rutina_id:r.id, estado:estado, updated_at:new Date().toISOString() })
+                  : sb.from("rutinas_marcas").delete().eq("dia", k).eq("rutina_id", r.id);
+  });
 }
 /* ---- ☰ Todas las rutinas: lista completa por rol, con buscador (como en Planes) ---- */
 var rtAllView = false, rtAllQ = "";
@@ -2462,56 +2551,6 @@ function renderRtAll(wrap, sel){
   ));
 }
 function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]; }); }
-
-function rtItemEl(r, cur, isFuture){
-  var done = rtIsDone(cur, r), miss = rtIsMiss(cur, r), from = rtCarryFrom(r, cur);
-  var meta = el("div", { cls:"rt-meta" },
-    from ? el("span", { cls:"rt-late", text:rtCarryText(from) }) : null,
-    r.hora ? el("span", { text:r.hora }) : null,
-    rtWhenText(r) ? el("span", { text:rtWhenText(r) }) : null,
-    r.fecha ? el("span", { text:"solo hoy" }) : null,
-    rtAuto(r) ? el("span", { text:"se marca sola" }) : null);
-  var link = (r.notas || "").match(/https?:\/\/[^\s<)\]]+/);
-  var item = el("div", { cls:"rt-item"+(done?" done":"")+(miss?" miss":"")+(isFuture?" locked":"") },
-    el("span", { cls:"rt-chk", text: done ? "✓" : miss ? "✗" : "" }),
-    el("div", { cls:"rt-main" }, el("div", { cls:"rt-name", text:r.nombre }), meta),
-    link ? el("a", { cls:"rt-b", href:link[0], target:"_blank", rel:"noopener", title:"Abrir link", text:"🔗" }) : null,
-    r.notas ? el("button", { cls:"rt-b", title:"Ver notas", "aria-label":"Ver notas", "data-act":"notas" }, el("span",{cls:"rt-note-dot"})) : null,
-    r.fecha ? (rtEsEncargado() ? el("button", { cls:"rt-b", title:"Borrar tarea", "aria-label":"Borrar tarea", "data-act":"borrar", text:"✕" }) : null)
-      : el("button", { cls:"rt-b", title:"Pasar a otro rol", "aria-label":"Pasar a otro rol", "data-act":"mover", text:"⇄" }),
-    r.fecha ? null : el("button", { cls:"rt-b", title:"Editar", "aria-label":"Editar tarea", "data-act":"editar", text:"✎" })
-  );
-  item.addEventListener("click", function(e){
-    if(e.target.closest("a")) return;
-    var b = e.target.closest("[data-act]");
-    if(b){
-      if(b.dataset.act === "notas") rtAsk({ title: r.nombre + "\n\n" + r.notas, ok:"Listo" }, function(){});
-      else if(b.dataset.act === "borrar") rtBorrarSuelta(r);
-      else if(b.dataset.act === "mover") rtNeedAdmin(function(){ rtMoveRol(r); });
-      else rtNeedAdmin(function(){ rtOpenEd(r); });
-      return;
-    }
-    if(isFuture) return;
-    if(rtAuto(r)){
-      rtAsk({ title:"«" + r.nombre + "» se marca sola cuando se completa ese bloque.", ok:"Entendido" }, function(){});
-      return;
-    }
-    rtToggle(r, cur);
-  });
-  return item;
-}
-/* cada toque: sin marcar → ✓ hecha → ✗ no hecha → sin marcar */
-function rtToggle(r, d){
-  var k = rtKey(d), m = RT.done[k] || (RT.done[k] = {}), now;
-  if(m[r.id] === true){ m[r.id] = "x"; now = "no"; }
-  else if(m[r.id]){ delete m[r.id]; now = null; }
-  else { m[r.id] = true; now = "hecha"; buzz(12); }
-  if(!Object.keys(m).length) delete RT.done[k];
-  rtWrite(function(){
-    return now ? sb.from("rutinas_marcas").upsert({ dia:k, rutina_id:r.id, estado:now, updated_at:new Date().toISOString() })
-               : sb.from("rutinas_marcas").delete().eq("dia", k).eq("rutina_id", r.id);
-  });
-}
 
 /* ---- tareas sueltas del encargado (023: rutinas.fecha = ese día, no se repiten) ---- */
 function rtSuelta(d){
@@ -2618,6 +2657,7 @@ function rtOpenEd(r){
     momento: r ? r.momento : "manana",
     hora: r ? r.hora : "",
     pasa: r ? r.pasa : 0,
+    seccion: r ? r.seccion : "",
     notas: r ? r.notas : ""
   };
   var sheet = el("div",{cls:"rt-sheet"}), box = el("div",{cls:"rt-ed"});
@@ -2667,6 +2707,12 @@ function rtOpenEd(r){
       dyn.appendChild(el("label",{cls:"f", text:"Rol"}));
       dyn.appendChild(chipRow(RT.roles.map(function(g){ return { v:g.id, l:g.nombre }; }), function(v){ return E.rol === v; }, function(v){ E.rol = v; }));
     }
+    var secs = PROD.cats.concat(RT.rutinas.map(function(x){ return x.seccion; }), [E.seccion]).filter(function(x, i, a){ return x && a.indexOf(x) === i; });
+    dyn.appendChild(el("label",{cls:"f", text:"Sección (opcional)"}));
+    dyn.appendChild(chipRow([{ v:"", l:"Ninguna" }].concat(secs.map(function(x){ return { v:x, l:x }; }), [{ v:"+", l:"＋ Otra" }]), function(v){ return E.seccion === v; }, function(v){
+      if(v !== "+"){ E.seccion = v; return; }
+      rtAsk({ title:"Nombre de la sección", input:"", placeholder:"Ej.: Limpieza", ok:"Usar" }, function(x){ E.seccion = x; paint(); });
+    }));
     dyn.appendChild(el("label",{cls:"f", text:"Momento del día"}));
     dyn.appendChild(chipRow(RT_SLOTS.map(function(s){ return { v:s.id, l:s.name }; }), function(v){ return E.momento === v; }, function(v){ E.momento = v; }));
     dyn.appendChild(el("label",{cls:"f", text:"Si no se hace"}));
@@ -2681,7 +2727,7 @@ function rtOpenEd(r){
     if(E.rep === "nth" ? (!E.nthN.length || !E.nthD.length) : !(E.rep === "month" ? E.mes : E.dias).length){
       err.textContent = E.rep === "nth" ? "Elegí cuál (1.er, 2.º…) y qué día de la semana." : "Elegí al menos un día."; return;
     }
-    var data = { nombre:nombre, rol:E.rol, momento:E.momento, hora:E.hora || "", pasa:E.pasa, notas:E.notas.trim(),
+    var data = { nombre:nombre, rol:E.rol, seccion:E.seccion, momento:E.momento, hora:E.hora || "", pasa:E.pasa, notas:E.notas.trim(),
       dias: E.rep === "week" ? E.dias.slice().sort() : [],
       mes_dias: E.rep === "month" ? E.mes.slice().sort(function(a,b){ return a-b; }) : null,
       nth: E.rep === "nth" ? { n:E.nthN.slice(), d:E.nthD.slice().sort() } : null };

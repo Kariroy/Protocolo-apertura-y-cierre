@@ -222,6 +222,7 @@
   .cargando{ flex:1; display:grid; place-items:center; color:var(--muted); font:600 12px 'IBM Plex Mono',monospace; letter-spacing:.06em; text-transform:uppercase; }
   /* chequeo: lista con secciones */
   .chequeo .list{ padding:0; }
+  .pie2{ display:grid; gap:10px; }
   .qcnt{ font:700 13px 'IBM Plex Mono',monospace; color:var(--muted); white-space:nowrap; }
   .qr{ display:grid; grid-template-columns:minmax(0,1fr) 68px 68px; border-bottom:1px solid #d5ccb9; background:var(--card); }
   .qr > * + *{ border-left:1px solid #d5ccb9; }
@@ -564,13 +565,13 @@ function cacheList(){
 function reset(){ state="chequeo"; clearDraft(); SHARED=null; PENDING=[]; LOCAL_EXTRA=[]; DECK.forEach(d=>{d.status=null;d.comment=null;}); render(); }
 
 function restart(){
-  confirmDialog("¿Seguro que querés volver a empezar? Se borra la lista actual y hay que hacer el chequeo de nuevo.", async ()=>{
+  confirmDialog("¿Hacer el chequeo de nuevo? Se borra lo que había para producir hoy y lo que ya marcaron.", async ()=>{
     if(sb){
       try{ await sb.from(TABLE).delete().gte("id", 0); }catch(e){}
       if(Array.isArray(SHARED) && !SHARED.length){ try{ await sb.from("mise_registros").delete().eq("fecha", hoyISO()); }catch(e){} }   // "todo listo": el registro de hoy está vacío
     }
     reset();
-  }, "Sí, reiniciar");
+  }, "Sí, de nuevo");
 }
 
 /* ---- Supabase: lista compartida ---- */
@@ -615,11 +616,6 @@ async function removePending(t){
   LOCAL_EXTRA = LOCAL_EXTRA.filter(r=>r!==t);
   render();
 }
-async function saveRow(row, cambios){
-  if(!sb || !Array.isArray(SHARED) || row.id==null) return;   // lista local (sin conexión): no se guarda en la base
-  try{ await sb.from(TABLE).update(cambios).eq("id",row.id); }catch(e){}
-}
-
 /* ---- Supabase: ítems editables ---- */
 async function fetchItems(){
   const { data, error } = await sb.from(ITEMS_TABLE).select("*").order("position",{ascending:true});
@@ -1141,7 +1137,9 @@ function chequeo(w){
       return;
     }
     go.disabled=true; go.textContent="Guardando…";
-    await publishList(); clearDraft(); state="done"; render();
+    await publishList();
+    if(!Array.isArray(SHARED)){ go.disabled=false; go.textContent="No se pudo guardar · Reintentar"; return; }
+    clearDraft(); location.href="../protocolos/#tareas";   // lo que hay que producir se marca en Tareas del día
   });
   paint();
   w.append(cab("Mise and Please"), list, el("div",{cls:"foot"}, go));
@@ -1201,43 +1199,15 @@ function cab(titulo, extra){
     el("h2",{text:titulo}), extra);
 }
 
-/* tabla Ítem · Hecho · No hecho (mismo formato que el chequeo) */
+/* chequeo de hoy ya hecho: lo que hay que producir está en Tareas del día */
 function done(w){
   w.className="wrap chequeo";
-  const tareas = Array.isArray(SHARED) ? SHARED : DECK.filter(d=>d.status==="producir").concat(LOCAL_EXTRA);
-  const foot=el("div",{cls:"foot"}, el("button",{cls:"restart",text:"Volver a empezar",onClick:restart}));
-  const cnt=el("span",{cls:"qcnt"});
-  const head=cab("Producción", cnt);
-  if(tareas.length===0){
-    w.append(head, el("div",{cls:"empty"}, el("div",{cls:"big",text:"✅"}), el("h2",{text:"¡Todo listo!"}), el("p",{text:"No quedó nada para producir hoy."})), foot);
-    return;
-  }
-  const count=()=>{ cnt.textContent=`${tareas.filter(t=>t.done||t.no_hecho).length} / ${tareas.length}`; };
-  const list=el("div",{cls:"list"}), tabla=el("div",{cls:"qt",role:"table"});
-  const cats=[];
-  sortGrouped(tareas).forEach(t=>{ const k=catLabel(t.cat); let c=cats.find(x=>x.k===k); if(!c) cats.push(c={k,items:[]}); c.items.push(t); });
-  cats.forEach(c=>{
-    tabla.appendChild(el("section",{cls:"qsec"},
-      el("div",{cls:"qr qh"}, el("div",{cls:"qi",text:c.k}), el("div",{cls:"qc",text:"Hecho"}), el("div",{cls:"qc",text:"No hecho"})),
-      c.items.map(t=>prodRow(t,count))));
-  });
-  list.appendChild(tabla);
-  count();
-  w.append(head,list,foot);
-}
-function prodRow(t,onChange){
-  const main=itemCell(t.txt, t.desc || (DECK.find(d=>d.cat===t.cat && d.txt===t.txt)||{}).desc);
-  main.appendChild(commentAffordance(t, ()=>saveRow(t,{comment:t.comment})));
-  const bt=(k,cls,txt,nom)=>el("button",{cls:"qc "+cls,type:"button",text:txt,"aria-label":nom+": "+t.txt,onClick:()=>{
-    const on=!t[k];   // tocar la marcada la deja sin marcar
-    t.done = k==="done" && on; t.no_hecho = k==="no_hecho" && on;
-    if(on) buzz(12);
-    paint(); onChange(); saveRow(t,{done:t.done, no_hecho:t.no_hecho});
-  }});
-  const bs=bt("done","listo","✓","Hecho"), bn=bt("no_hecho","nohecho","✗","No hecho");
-  const paint=()=>[[bs,!!t.done],[bn,!!t.no_hecho]].forEach(([b,on])=>{ b.classList.toggle("on",on); b.setAttribute("aria-pressed",String(on)); });
-  paint();
-  return el("div",{cls:"qr"}, main, bs, bn);
+  const n=(SHARED||[]).length;
+  w.append(cab("Mise and Please"),
+    el("div",{cls:"empty"}, el("div",{cls:"big",text:"✅"}), el("h2",{text:"Chequeo hecho"}), el("p",{text: n ? n+" para producir" : "Nada para producir"})),
+    el("div",{cls:"foot pie2"},
+      el("button",{cls:"btn",text:"Ver tareas del día",onClick:()=>{ location.href="../protocolos/#tareas"; }}),
+      el("button",{cls:"restart",text:"Hacer el chequeo de nuevo",onClick:restart})));
 }
 
 ACCESO.entrar("mise", ()=>{ if(!ACCESO.admin) AJUSTES=false; init(); });
