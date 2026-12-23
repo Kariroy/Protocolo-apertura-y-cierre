@@ -1164,15 +1164,12 @@ function cab(titulo, volver){
 function menuFila(nombre, valor, onClick){
   return el("button", { cls:"mfila", onClick:onClick }, el("span",{cls:"mn",text:nombre}), valor ? el("span",{cls:"mv",text:valor}) : null, icon("chevron", 20, "var(--accent)"));
 }
-/* ⚙ Ajustes: "Estoy como" es libre; el resto pide el PIN */
+/* ⚙ Ajustes generales. Los ítems de cada sección se configuran manteniendo apretada su tarjeta (o la barra de abajo) */
 function renderAjustes(wrap){
   pagina(wrap);
   var yo = sortRoles(YO).map(rolNombre);
   wrap.append(cab("Ajustes", "home"), el("div", { cls:"menu" },
     menuFila("Estoy como", yo.length ? yo.join(", ") : "Elegir", function(){ irA("yo"); }),
-    menuFila("Protocolos", "", function(){ conPin(function(){ enterConfig("apertura", "ajustes"); }); }),
-    menuFila("Mise and Please", "", function(){ conPin(function(){ location.href = "../mise/#ajustes"; }); }),
-    menuFila("Tareas del día", "", function(){ conPin(function(){ rtAllView = true; rtVolver = "ajustes"; openRutinas(); }); }),
     menuFila("Roles", "", function(){ conPin(function(){ enterConfig("roles", "ajustes"); }); })));
 }
 /* con qué roles se usa este dispositivo (se guarda al tocar) */
