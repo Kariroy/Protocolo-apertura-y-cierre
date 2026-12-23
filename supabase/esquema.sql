@@ -342,7 +342,7 @@ create table public.rutinas_marcas (
 
 -- ============ Seguridad por filas (RLS) ============
 -- La base está cerrada: anon no tiene permisos. Las reglas de cada tabla, y las tablas accesos y guias_fichas,
--- están en 026_acceso_google.sql, 027_cerrar_base.sql, 028_guias_fichas.sql y 029_usuarios.sql (correrlas en ese orden sobre este esquema).
+-- están en 026_acceso_google.sql, 027_cerrar_base.sql, 028_guias_fichas.sql, 029_usuarios.sql y 030_secciones_por_rol.sql (correrlas en ese orden sobre este esquema).
 
 alter table public.protocolos_items     enable row level security;
 alter table public.protocolos_dia       enable row level security;

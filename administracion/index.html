@@ -471,14 +471,14 @@ document.querySelectorAll(".barra a[data-cfg]").forEach(function(a){
   .acceso p{ margin:0; max-width:300px; font-size:15px; line-height:1.4; color:#6b6459; overflow-wrap:anywhere; }
   .acceso button{ min-height:52px; padding:0 26px; border:0; border-radius:1.5mm; background:#1f4e96; color:#fff; font:700 16px Archivo,sans-serif; cursor:pointer; }
   .acceso button.otro{ min-height:0; padding:8px; background:none; color:#1f4e96; font-weight:600; font-size:14px; }
-  .no-admin .solo-admin, .no-admin .barra a[href="../administracion/"]{ display:none !important; }
+  .no-admin .solo-admin, .barra a[hidden]{ display:none !important; }
 </style>
 <script>
 /* ===== ACCESO CON GOOGLE — igual en Tareas, Mise, Stock, Guías y Administración (si cambia, cambiar en las 5) =====
    Una sola sesión para todas (Supabase Auth). Quién entra y con qué roles: tabla accesos (función entrar_app, migración 029); se maneja en Tareas → ⚙ → Usuarios.
    Esconder cosas acá es comodidad: lo que protege son las reglas de la base. */
 function crearAcceso(url, anon){
-  var A = { sb:null, roles:[], admin:false, email:"" }, caja = null;
+  var A = { sb:null, roles:[], secciones:[], admin:false, email:"" }, caja = null;
   if(window.supabase) A.sb = window.supabase.createClient(url, anon, { auth:{ flowType:"pkce" } });
   function pantalla(txt, boton, fn, boton2, fn2){
     if(!caja){ caja = document.createElement("div"); caja.className = "acceso"; document.body.appendChild(caja); }
@@ -496,8 +496,8 @@ function crearAcceso(url, anon){
   /* token de la sesión para los fetch directos a la base (se renueva solo) */
   A.token = async function(){ var x = await A.sb.auth.getSession(); return (x.data.session && x.data.session.access_token) || anon; };
   A.cab = async function(){ return { apikey:anon, Authorization:"Bearer " + (await A.token()) }; };
-  /* arranca la app recién cuando hay una cuenta con acceso */
-  A.entrar = async function(arrancar, soloAdmin){
+  /* arranca la app recién cuando hay una cuenta con acceso a esta sección (las secciones de cada rol: Tareas → ⚙ → Roles) */
+  A.entrar = async function(seccion, arrancar){
     pantalla(null);
     var otra = function(){ location.reload(); };
     if(!A.sb){ pantalla("Sin conexión.", "Reintentar", otra); return; }
@@ -505,24 +505,41 @@ function crearAcceso(url, anon){
     try{ var x = await A.sb.auth.getSession(); ses = x.data.session; fallo = x.error; }catch(e){ fallo = e; }
     if(!ses){ if(fallo && !navigator.onLine) pantalla("Sin conexión.", "Reintentar", otra); else pantalla("", "Entrar con Google", google); return; }
     A.email = ses.user.email || "";
-    function poner(roles){ A.roles = roles || []; A.admin = A.roles.indexOf("administracion") >= 0; document.documentElement.classList.toggle("no-admin", !A.admin); }
-    function abrir(roles){
-      poner(roles);
-      if(soloAdmin && !A.admin){ pantalla("Esta sección es solo para Administración.", "Volver a Tareas", function(){ location.href = "../protocolos/"; }); return; }
+    var CARPETA = { tareas:"protocolos", stock:"pedidos", guias:"guias", administracion:"administracion" };   // las de la barra, en orden
+    function poner(d){
+      A.roles = d.roles || []; A.secciones = d.secciones || []; A.admin = A.roles.indexOf("administracion") >= 0;
+      document.documentElement.classList.toggle("no-admin", !A.admin);
+      Object.keys(CARPETA).forEach(function(k){
+        document.querySelectorAll('.barra a[href="../' + CARPETA[k] + '/"]').forEach(function(a){ a.hidden = A.secciones.indexOf(k) < 0; });
+      });
+      var nav = document.querySelector(".barra");   // sin Tareas no hay Ajustes: la salida va en la barra
+      if(nav && A.secciones.indexOf("tareas") < 0 && !nav.querySelector(".salir")){
+        var x = document.createElement("a"); x.href = "#"; x.className = "salir"; x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg>Salir';
+        x.addEventListener("click", function(e){ e.preventDefault(); if(confirm("¿Cerrar la sesión en este dispositivo?")) A.salir(); });
+        nav.appendChild(x);
+      }
+    }
+    function abrir(d){
+      poner(d);
+      if(A.secciones.indexOf(seccion) < 0){
+        var ir = Object.keys(CARPETA).filter(function(k){ return A.secciones.indexOf(k) >= 0; })[0];
+        if(ir) location.replace("../" + CARPETA[ir] + "/"); else pantalla("Tu rol todavía no tiene secciones.", "Reintentar", otra, "Usar otra cuenta", A.salir);
+        return;
+      }
       if(caja){ caja.remove(); caja = null; } arrancar();
     }
     function olvidar(){ try{ localStorage.removeItem("acceso:ok"); }catch(e){} }
     var visto = null; try{ visto = JSON.parse(localStorage.getItem("acceso:ok")); }catch(e){}
-    var conocido = !!(visto && visto.id === ses.user.id && visto.roles);
-    if(conocido) abrir(visto.roles);   // ya entró en este dispositivo: abre al instante y se confirma por detrás
+    var conocido = !!(visto && visto.id === ses.user.id && visto.secciones);
+    if(conocido) abrir(visto);   // ya entró en este dispositivo: abre al instante y se confirma por detrás
     var y; try{ y = await A.sb.rpc("entrar_app"); }catch(e){ y = { error:e }; }
     if(y.error){ if(!conocido) pantalla("No se pudo comprobar el acceso.", "Reintentar", otra); return; }
     var d = y.data || {};
     if(d.estado === "pendiente"){ olvidar(); pantalla("Solicitud enviada con " + A.email + ". Cuando te den acceso, tocá Revisar.", "Revisar", otra, "Usar otra cuenta", A.salir); return; }
     if(d.estado !== "activo" || !(d.roles || []).length){ olvidar(); pantalla(A.email + " no tiene acceso.", "Usar otra cuenta", A.salir); return; }
-    try{ localStorage.setItem("acceso:ok", JSON.stringify({ id:ses.user.id, roles:d.roles })); }catch(e){}
-    if(!conocido) abrir(d.roles);
-    else if(JSON.stringify(d.roles) !== JSON.stringify(visto.roles)) location.reload();   // le cambiaron los roles
+    try{ localStorage.setItem("acceso:ok", JSON.stringify({ id:ses.user.id, roles:d.roles, secciones:d.secciones })); }catch(e){}
+    if(!conocido) abrir(d);
+    else if(JSON.stringify([d.roles, d.secciones]) !== JSON.stringify([visto.roles, visto.secciones])) location.reload();   // le cambiaron los permisos
   };
   return A;
 }
@@ -1975,7 +1992,7 @@ function arqHist(lista){
 
 
 /* ---------- arranque ---------- */
-ACCESO.entrar(openPanel, true);
+ACCESO.entrar("administracion", openPanel);
 </script>
 </body>
 </html>
