@@ -12,9 +12,9 @@ export async function onRequestGet({ request, env }) {
   try {
     const tk = await token(env);
     const [cats, prods] = await Promise.all([
-      todas(tk, "/product-categories", { include: "parentCategory" }),
+      todas(tk, "/product-categories", { include: "products,parentCategory" }),
       // cost = costo cargado a mano; componentsCost = suma de los ingredientes de la receta
-      todas(tk, "/products", { "fields[product]": "active,componentsCost,cost,name,price,productCategory", include: "productCategory" }),
+      todas(tk, "/products", { "fields[product]": "active,componentsCost,cost,name,price", include: "productCategory" }),
     ]);
 
     const catPorId = {};
@@ -26,11 +26,17 @@ export async function onRequestGet({ request, env }) {
       catPorId[c.id] = { nombre: nombre || ya.nombre || "", padre: padre || ya.padre || null };
     });
 
+    // la categoría no se puede pedir en fields: sale de la relación del producto o, si no viene, de los productos de cada categoría
+    const catDeProd = {};
+    cats.data.forEach((c) => {
+      (((c.relationships || {}).products || {}).data || []).forEach((p) => { catDeProd[p.id] = c.id; });
+    });
+
     const productos = prods.data
       .filter((p) => (p.attributes || {}).active !== false)
       .map((p) => {
         const a = p.attributes || {};
-        const cid = (((p.relationships || {}).productCategory || {}).data || {}).id;
+        const cid = (((p.relationships || {}).productCategory || {}).data || {}).id || catDeProd[p.id];
         const c = cid ? catPorId[cid] : null;
         const padre = c && c.padre ? catPorId[c.padre] : null;
         // sin costo en ninguno de los dos = null (en la tabla queda vacío, no en cero)
