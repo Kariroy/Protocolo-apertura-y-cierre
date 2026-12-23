@@ -371,7 +371,7 @@ body.rowdrag, body.rowdrag *{ cursor:grabbing !important; user-select:none !impo
   .barra{ position:fixed; left:0; right:0; bottom:0; z-index:15; display:none; justify-content:center; background:#fff; border-top:1px solid #d5ccb9; padding-bottom:env(safe-area-inset-bottom); }
   .con-barra .barra{ display:flex; }
   .con-barra .app{ padding-bottom:calc(env(safe-area-inset-bottom) + 74px); }
-  .barra a{ flex:1; max-width:160px; height:58px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; color:#6b6459; text-decoration:none; font:600 11px/1 Archivo,sans-serif; border-top:1mm solid transparent; margin-top:-1px; }
+  .barra a{ flex:1; max-width:160px; height:58px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; color:#6b6459; text-decoration:none; min-width:0; font:600 10.5px/1 Archivo,sans-serif; letter-spacing:-.01em; border-top:1mm solid transparent; margin-top:-1px; }
   .barra a.on{ color:#1f4e96; border-top-color:#1f4e96; }
   .barra a, .mant{ -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; touch-action:manipulation; }
   .cfgscrim{ position:fixed; inset:0; z-index:60; }
@@ -386,6 +386,7 @@ body.rowdrag, body.rowdrag *{ cursor:grabbing !important; user-select:none !impo
   <a href="./" class="on" aria-current="page" data-cfg="../pedidos/#ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/></svg>Stock</a>
   <a href="../guias/" data-cfg="../guias/#ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1-2-2zM4 19a2 2 0 0 1 2-2h14"/></svg>Guías</a>
   <a href="../administracion/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Administración</a>
+  <a href="../protocolos/#ajustes" class="aj"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM8 14.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"/></svg>Ajustes</a>
 </nav>
 <script>
 /* MANTENER APRETADO (medio segundo) = aparece ⚙ arriba; tocarla abre la configuración. Solo con el rol Administración en "Estoy como". */
@@ -426,16 +427,11 @@ document.querySelectorAll(".barra a[data-cfg]").forEach(function(a){
       <h1 id="phase">Stock</h1>
       <div class="sub" id="counter">&nbsp;</div>
     </div>
-    <div class="icons" id="home-icons">
-      <button class="iconbtn" id="nav-reg" title="Registro de stock" aria-label="Registro">&#128203;</button>
-      <button class="iconbtn solo-admin" id="nav-cfg" title="Configuración" aria-label="Configuración">&#9881;</button>
-    </div>
   </header>
   <div class="bar" id="progbar"><i id="prog"></i></div>
 
   <!-- HOME -->
   <main class="home hidden" id="home">
-    <h2>Stock y pedidos</h2>
     <div class="home-inner">
       <button class="bigbtn" id="go-count">
         <span class="bt">Hacer stock</span>
@@ -444,6 +440,10 @@ document.querySelectorAll(".barra a[data-cfg]").forEach(function(a){
       <button class="bigbtn" id="go-hped">
         <span class="bt">Hacer pedido</span>
         <span class="bs">Poné cuánto pedir de cada cosa y sacá la lista de cada proveedor</span>
+      </button>
+      <button class="bigbtn" id="nav-reg">
+        <span class="bt">Registro de stock</span>
+        <span class="bs">Los stocks guardados, por fecha</span>
       </button>
     </div>
     <div class="notice hidden" id="home-notice"></div>
@@ -568,6 +568,7 @@ function crearAcceso(url, anon){
       Object.keys(CARPETA).forEach(function(k){
         document.querySelectorAll('.barra a[href="../' + CARPETA[k] + '/"]').forEach(function(a){ a.hidden = A.secciones.indexOf(k) < 0; });
       });
+      document.querySelectorAll(".barra a.aj").forEach(function(a){ a.hidden = A.secciones.indexOf("tareas") < 0; });
       var nav = document.querySelector(".barra");   // sin Tareas no hay Ajustes: la salida va en la barra
       if(nav && A.secciones.indexOf("tareas") < 0 && !nav.querySelector(".salir")){
         var x = document.createElement("a"); x.href = "#"; x.className = "salir"; x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg>Salir';
@@ -919,8 +920,10 @@ async function loadRegistroItems(reg){
 
 /* ---------- router de pantallas ---------- */
 const SCREENS=["home","count","save","reglist","regview","config","hped","hpedlist"];
+let AJ_GENERAL=false;
 function show(scr){ closePopovers(); SCREENS.forEach(s=>$(s).classList.add("hidden")); $(scr).classList.remove("hidden");
-  $("home-icons").style.display = (scr==="home")?"flex":"none";
+  if(scr==="home" && AJ_GENERAL){ location.href="../protocolos/#ajustes"; return; }   // se entró desde Ajustes: vuelve ahí
+  document.querySelector(".app > header").style.display = (scr==="home")?"none":"";
   $("back").style.display = (scr==="home")?"none":"";
   document.documentElement.classList.toggle("con-barra", scr==="home");
   if(scr==="home"){ $("phase").textContent="Stock"; $("counter").innerHTML="&nbsp;"; }
@@ -1732,7 +1735,6 @@ $("count").addEventListener("focusin",e=>{ if(e.target.tagName==="INPUT") $("cou
 $("count").addEventListener("focusout",()=>{ setTimeout(()=>{ const a=document.activeElement;
   if(!(a && a.tagName==="INPUT" && $("count").contains(a))) $("count").classList.remove("typing"); },50); });
 $("nav-reg").addEventListener("click",showRegList);
-$("nav-cfg").addEventListener("click",showConfig);
 $("back").addEventListener("click",goBack);
 $("do-save").addEventListener("click",doSave);
 $("save-back").addEventListener("click",()=>{ show("count"); renderCountTable(); });
@@ -1752,7 +1754,7 @@ async function boot(){
   await loadItems();
   if(SB_ON && offline){ $("home-notice").classList.remove("hidden");
     $("home-notice").textContent="No se pudo conectar con Supabase. Estás usando la lista por defecto; los cambios y registros no se guardan hasta que haya conexión."; }
-  if(location.hash==="#ajustes"){ history.replaceState(null,"",location.pathname); if(ACCESO.admin) showConfig(); }
+  if(location.hash.indexOf("#ajustes")===0){ const gral=location.hash==="#ajustes-general"; history.replaceState(null,"",location.pathname); if(ACCESO.admin){ showConfig(); AJ_GENERAL=gral; } }
 }
 ACCESO.entrar("stock", boot);
 </script>

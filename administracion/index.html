@@ -419,7 +419,7 @@
   .con-barra body{ padding-bottom:calc(env(safe-area-inset-bottom) + 90px); }
   .con-barra .toast{ bottom:calc(env(safe-area-inset-bottom) + 78px); }
   @media print{ .con-barra .barra{ display:none; } }
-  .barra a{ flex:1; max-width:160px; height:58px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; color:#6b6459; text-decoration:none; font:600 11px/1 Archivo,sans-serif; border-top:1mm solid transparent; margin-top:-1px; }
+  .barra a{ flex:1; max-width:160px; height:58px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; color:#6b6459; text-decoration:none; min-width:0; font:600 10.5px/1 Archivo,sans-serif; letter-spacing:-.01em; border-top:1mm solid transparent; margin-top:-1px; }
   .barra a.on{ color:#1f4e96; border-top-color:#1f4e96; }
   .barra a, .mant{ -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; touch-action:manipulation; }
   .cfgscrim{ position:fixed; inset:0; z-index:60; }
@@ -435,6 +435,7 @@
   <a href="../pedidos/" data-cfg="../pedidos/#ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/></svg>Stock</a>
   <a href="../guias/" data-cfg="../guias/#ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1-2-2zM4 19a2 2 0 0 1 2-2h14"/></svg>Guías</a>
   <a href="./" class="on" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Administración</a>
+  <a href="../protocolos/#ajustes" class="aj"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM8 14.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"/></svg>Ajustes</a>
 </nav>
 <script>
 /* MANTENER APRETADO (medio segundo) = aparece ⚙ arriba; tocarla abre la configuración. Solo con el rol Administración en "Estoy como". */
@@ -524,6 +525,7 @@ function crearAcceso(url, anon){
       Object.keys(CARPETA).forEach(function(k){
         document.querySelectorAll('.barra a[href="../' + CARPETA[k] + '/"]').forEach(function(a){ a.hidden = A.secciones.indexOf(k) < 0; });
       });
+      document.querySelectorAll(".barra a.aj").forEach(function(a){ a.hidden = A.secciones.indexOf("tareas") < 0; });
       var nav = document.querySelector(".barra");   // sin Tareas no hay Ajustes: la salida va en la barra
       if(nav && A.secciones.indexOf("tareas") < 0 && !nav.querySelector(".salir")){
         var x = document.createElement("a"); x.href = "#"; x.className = "salir"; x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg>Salir';

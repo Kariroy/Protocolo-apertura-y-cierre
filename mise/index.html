@@ -334,6 +334,7 @@ function crearAcceso(url, anon){
       Object.keys(CARPETA).forEach(function(k){
         document.querySelectorAll('.barra a[href="../' + CARPETA[k] + '/"]').forEach(function(a){ a.hidden = A.secciones.indexOf(k) < 0; });
       });
+      document.querySelectorAll(".barra a.aj").forEach(function(a){ a.hidden = A.secciones.indexOf("tareas") < 0; });
       var nav = document.querySelector(".barra");   // sin Tareas no hay Ajustes: la salida va en la barra
       if(nav && A.secciones.indexOf("tareas") < 0 && !nav.querySelector(".salir")){
         var x = document.createElement("a"); x.href = "#"; x.className = "salir"; x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg>Salir';

@@ -392,7 +392,7 @@
   .mfila .mu{ flex:1 1 0; min-width:0; display:flex; flex-direction:column; gap:2px; }
   .mfila .mu b{ font-weight:500; overflow-wrap:anywhere; } .mfila .mu small{ font-size:13px; color:var(--muted); overflow-wrap:anywhere; }
   .us-pie{ display:flex; gap:10px; margin-top:16px; } .us-pie .btn{ flex:1; }
-  .gear.aviso{ box-shadow:inset 0 0 0 2px var(--amber); }
+  .barra a.aviso svg{ background:radial-gradient(circle at 84% 14%, var(--amber) 0 4px, transparent 4.5px); }   /* hay solicitudes de acceso */
   .no-admin [data-act="editar"], .no-admin [data-act="mover"]{ display:none; }
   .mchk{ margin-left:auto; width:28px; height:28px; flex:none; display:grid; place-items:center; border:1.5px solid #b9b0a2; border-radius:1mm; color:#fff; font-weight:800; }
   .mchk.on{ background:var(--green); border-color:var(--green); }
@@ -422,7 +422,7 @@
   .con-barra .barra{ display:flex; }
   .mfila.dato{ cursor:default; min-height:46px; }
   .mfila.tit{ cursor:default; min-height:38px; background:#efe8da; font-weight:700; font-size:14px; }
-  .barra a{ flex:1; max-width:160px; height:58px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; color:#6b6459; text-decoration:none; font:600 11px/1 Archivo,sans-serif; border-top:1mm solid transparent; margin-top:-1px; }
+  .barra a{ flex:1; max-width:160px; height:58px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; color:#6b6459; text-decoration:none; min-width:0; font:600 10.5px/1 Archivo,sans-serif; letter-spacing:-.01em; border-top:1mm solid transparent; margin-top:-1px; }
   .barra a.on{ color:#1f4e96; border-top-color:#1f4e96; }
   .barra a, .mant{ -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; touch-action:manipulation; }
   .cfgscrim{ position:fixed; inset:0; z-index:60; }
@@ -436,6 +436,7 @@
   <a href="../pedidos/" data-cfg="../pedidos/#ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/></svg>Stock</a>
   <a href="../guias/" data-cfg="../guias/#ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1-2-2zM4 19a2 2 0 0 1 2-2h14"/></svg>Guías</a>
   <a href="../administracion/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Administración</a>
+  <a href="../protocolos/#ajustes" class="aj"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM8 14.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"/></svg>Ajustes</a>
 </nav>
 <script>
 /* MANTENER APRETADO (medio segundo) = aparece ⚙ arriba; tocarla abre la configuración. Solo con el rol Administración en "Estoy como". */
@@ -520,6 +521,7 @@ function crearAcceso(url, anon){
       Object.keys(CARPETA).forEach(function(k){
         document.querySelectorAll('.barra a[href="../' + CARPETA[k] + '/"]').forEach(function(a){ a.hidden = A.secciones.indexOf(k) < 0; });
       });
+      document.querySelectorAll(".barra a.aj").forEach(function(a){ a.hidden = A.secciones.indexOf("tareas") < 0; });
       var nav = document.querySelector(".barra");   // sin Tareas no hay Ajustes: la salida va en la barra
       if(nav && A.secciones.indexOf("tareas") < 0 && !nav.querySelector(".salir")){
         var x = document.createElement("a"); x.href = "#"; x.className = "salir"; x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg>Salir';
@@ -1249,6 +1251,12 @@ function render(){
   var prevScreen = _renderedScreen;
   app.innerHTML = "";
   document.body.style.overflow = "hidden";
+  var enAj = ["ajustes","yo","historial","usuarios","usuario"].indexOf(state.screen) >= 0;
+  document.querySelectorAll('.barra a[href="./"], .barra a.aj').forEach(function(a){
+    var on = a.classList.contains("aj") === enAj; a.classList.toggle("on", on);
+    if(on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  });
+  document.querySelector(".barra a.aj").classList.toggle("aviso", pendientes().length > 0);
   document.documentElement.classList.toggle("con-barra", ["home","ajustes","yo","historial","usuarios","usuario"].indexOf(state.screen) >= 0 || (state.screen === "rutinas" && !rtAllView));
   var wrap = el("div", { cls:"wrap" });
   if(state.screen === "home") renderHome(wrap);
@@ -1298,16 +1306,33 @@ function cab(titulo, volver){
 function menuFila(nombre, valor, onClick){
   return el("button", { cls:"mfila", onClick:onClick }, el("span",{cls:"mn",text:nombre}), valor ? el("span",{cls:"mv",text:valor}) : null, icon("chevron", 20, "var(--accent)"));
 }
-/* ⚙ Ajustes generales. Los ítems de cada sección se configuran manteniendo apretada su tarjeta (o la barra de abajo) */
+/* la barra de abajo, dentro de esta página: sin recargar */
+document.querySelectorAll('.barra a[href="./"], .barra a.aj').forEach(function(a){
+  a.addEventListener("click", function(e){
+    e.preventDefault();
+    if(a.classList.contains("aj")){ rtAllView = false; irA("ajustes"); cargarUsuarios(); } else { rtVolver = "home"; rtAllView = false; goHome(); }
+  });
+});
+/* Ajustes generales (en la barra de abajo). Lo de cada sección también se abre manteniendo apretada su tarjeta */
 function renderAjustes(wrap){
   pagina(wrap);
-  var yo = sortRoles(YO).map(rolNombre);
-  wrap.append(cab("Ajustes", "home"), el("div", { cls:"menu" },
-    ACCESO.admin ? menuFila("Usuarios", pendientes().length ? pendientes().length + (pendientes().length === 1 ? " solicitud" : " solicitudes") : "", function(){ irA("usuarios"); cargarUsuarios(); }) : null,
-    ACCESO.admin ? menuFila("Estoy como", yo.length ? yo.join(", ") : "Elegir", function(){ irA("yo"); }) : null,
-    !ACCESO.admin ? null : menuFila("Roles", "", function(){ conPermiso(function(){ enterConfig("roles", "ajustes"); }); }),
-    !ACCESO.admin ? null : menuFila("Tareas del día", "Tareas fijas", function(){ conPermiso(function(){ rtVolver = "ajustes"; rtAllView = true; openRutinas(); }); }),
-    menuFila("Cerrar sesión", ACCESO.email, function(){ confirmDialog("¿Cerrar la sesión en este dispositivo?", ACCESO.salir, "Cerrar sesión"); })));
+  var yo = sortRoles(YO).map(rolNombre), pend = pendientes().length;
+  function ir(url){ return function(){ location.href = url; }; }
+  var m = el("div", { cls:"menu", style:{ marginTop:"0", borderTop:"1px solid #d5ccb9" } });
+  if(ACCESO.admin) m.append(
+    menuFila("Usuarios", pend ? pend + (pend === 1 ? " solicitud" : " solicitudes") : "", function(){ irA("usuarios"); cargarUsuarios(); }),
+    menuFila("Estoy como", yo.length ? yo.join(", ") : "Elegir", function(){ irA("yo"); }),
+    menuFila("Roles", "", function(){ enterConfig("roles", "ajustes"); }),
+    menuFila("Historial", "", abrirHistorial),
+    el("div", { cls:"mfila tit", text:"Configuración" }),
+    menuFila("Protocolos", "", function(){ enterConfig("apertura", "ajustes"); }),
+    menuFila("Mise and Please", "", ir("../mise/#ajustes")),
+    menuFila("Tareas del día", "", function(){ rtVolver = "ajustes"; rtAllView = true; openRutinas(); }),
+    menuFila("Stock", "", ir("../pedidos/#ajustes-general")),
+    menuFila("Guías", "", ir("../guias/#ajustes-general")),
+    el("div", { cls:"mfila tit", text:"Cuenta" }));
+  m.append(menuFila("Cerrar sesión", ACCESO.email, function(){ confirmDialog("¿Cerrar la sesión en este dispositivo?", ACCESO.salir, "Cerrar sesión"); }));
+  wrap.append(m);
 }
 /* ---------- Usuarios (tabla accesos): quién entra y con qué roles. Quien entra con una cuenta que no figura queda como solicitud ---------- */
 var US = null, US_ED = null;   // lista; usuario abierto { email, nombre, estado, roles, nuevo }
@@ -1416,7 +1441,7 @@ function metricas(){
 /* 📋 Historial: mismas secciones que el inicio */
 function renderHistorial(wrap){
   pagina(wrap);
-  wrap.append(cab("Historial", "home"), el("div", { cls:"menu" }, metricas(),
+  wrap.append(cab("Historial", "ajustes"), el("div", { cls:"menu" }, metricas(),
     el("div", { cls:"mfila tit", text:"Registros" }),
     menuFila("Protocolos", "", openRegistro),
     menuFila("Mise and Please", "", function(){ openHistDias("hmise"); }),
@@ -1425,10 +1450,6 @@ function renderHistorial(wrap){
 
 function renderHome(wrap){
   pagina(wrap);
-  wrap.appendChild(cab("Tareas", null,
-    el("button",{cls:"gear solo-admin","aria-label":"Historial",title:"Historial",text:"📋",onClick:function(){ conPermiso(abrirHistorial); }}),
-    el("button",{cls:"gear"+(pendientes().length ? " aviso" : ""),"aria-label":"Ajustes",title:"Ajustes",text:"⚙",onClick:function(){ irA("ajustes"); cargarUsuarios(); }})));
-
   var scroll = el("div", { cls:"day", style:{ flex:"1", minHeight:"0", overflowY:"auto" } });
   var grid = el("div", { cls:"pasos" }); scroll.appendChild(grid);
   if(!YO.length){
