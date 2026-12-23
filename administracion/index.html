@@ -2100,7 +2100,7 @@ function arqTabla(lista, nunca){
    precio en PedidosYa, descuento, si está disponible y el comentario se cargan acá: tabla pdy_productos (migración 032), una fila por producto (fudo_id).
    Se guarda solo al salir de cada celda. Las cuentas son las de la planilla y no se guardan. */
 var PYA_COMISION = 35;
-var PYA = { prods:null, err:null, datos:{}, cargando:false, at:0, filtros:{}, orden:null, vista:"prod", combos:[] };
+var PYA = { prods:null, err:null, datos:{}, cargando:false, at:0, filtros:{}, orden:null, vista:"prod", combos:[], cambios:0 };
 // vender algo de costo c a precio w en PedidosYa con un descuento (%): igual para un producto que para un combo
 function pyaVenta(x, w, desc, c){
   x.w = w; x.desc = montoDe(desc) || null;
@@ -2145,6 +2145,7 @@ var PYA_NOMBRE = { k:"nombre", t:"Producto", v:function(p){ return p.nombre; } }
 async function loadPya(){
   if(PYA.cargando) return;
   PYA.cargando = true;
+  var cambios = PYA.cambios;
   try{
     var r = await Promise.all([
       fetch("../api/fudo-productos", { headers:{ Authorization:"Bearer " + (await ACCESO.token()) } }).then(async function(res){
@@ -2155,13 +2156,15 @@ async function loadPya(){
       fluReq("GET", "pdy_productos", "select=fudo_id,disponible,precio,descuento,comentario"),
       fluReq("GET", "pdy_combos", "select=*&order=id.asc")
     ]);
+    if(cambios !== PYA.cambios){ PYA.cargando = false; PYA.at = Date.now(); return; }   // se editó algo mientras cargaba: no pisarlo
     PYA.prods = r[0]; PYA.datos = {}; r[1].forEach(function(d){ PYA.datos[d.fudo_id] = d; }); PYA.combos = r[2]; PYA.err = null; PYA.at = Date.now();
   }catch(e){ if(!PYA.prods) PYA.err = e.sinTabla ? "sin-tabla" : e.message; PYA.at = Date.now(); }
   PYA.cargando = false;
   var a = document.activeElement;
-  if(TAB === "costospya" && !(a && $("pane").contains(a) && /^(INPUT|SELECT)$/.test(a.tagName))) render();
+  if(TAB === "costospya" && !(a && $("pane").contains(a) && /^(INPUT|SELECT)$/.test(a.tagName)) && !document.querySelector(".fpop")) pyaRedibujar();
 }
 async function pyaGuardar(p, cambio){
+  PYA.cambios++;
   var antes = PYA.datos[p.id] || { fudo_id:p.id, disponible:false, precio:null, descuento:null, comentario:null };
   PYA.datos[p.id] = Object.assign({}, antes, cambio);
   pyaFila(p);
@@ -2170,7 +2173,7 @@ async function pyaGuardar(p, cambio){
     var res = await fetch(SUPABASE_URL + "/rest/v1/pdy_productos?on_conflict=fudo_id", { method:"POST", headers:h,
       body:JSON.stringify(Object.assign({ fudo_id:p.id, updated_at:new Date().toISOString() }, cambio)) });
     if(!res.ok) throw new Error("error " + res.status);
-    toast("Guardado");
+    PYA.cambios++; toast("Guardado");
   }catch(e){
     Object.keys(cambio).forEach(function(k){ PYA.datos[p.id][k] = antes[k]; });
     toast("No se pudo guardar " + p.nombre);
@@ -2196,7 +2199,7 @@ function pyaFila(p){
   });
 }
 function renderPya(pane){
-  if(!PYA.cargando && Date.now() - PYA.at > (PYA.err ? 15000 : 300000)) loadPya();
+  if(!PYA.cargando && Date.now() - PYA.at > 15000) loadPya();
   if(PYA.err === "sin-tabla"){ pane.appendChild(el("div", { cls:"aviso" }, el("b", { text:"Falta crear la tabla de PedidosYa. " }),
     "Hay que correr una vez supabase/032_pdy_productos.sql en Supabase → SQL Editor y volver a entrar.")); return; }
   if(PYA.err){ pane.appendChild(el("div", { cls:"aviso" }, el("b", { text:"No se pudieron traer los productos de Fudo. " }), "(" + PYA.err + ") ",
@@ -2283,19 +2286,21 @@ function pyaComboCuentas(c){
   return x;
 }
 async function pyaComboGuardar(c, cambio){
+  PYA.cambios++;
   var antes = {}; Object.keys(cambio).forEach(function(k){ antes[k] = c[k]; });
   Object.assign(c, cambio);
   if(cambio.items) pyaRedibujar(); else pyaComboFila(c);
-  try{ await fluReq("PATCH", "pdy_combos", "id=eq." + c.id, Object.assign({ updated_at:new Date().toISOString() }, cambio)); toast("Guardado"); }
+  try{ await fluReq("PATCH", "pdy_combos", "id=eq." + c.id, Object.assign({ updated_at:new Date().toISOString() }, cambio)); PYA.cambios++; toast("Guardado"); }
   catch(e){ Object.assign(c, antes); toast("No se pudo guardar el combo"); if(TAB === "costospya") pyaRedibujar(); }
 }
 async function pyaComboNuevo(){
-  try{ var r = await fluReq("POST", "pdy_combos", "", { nombre:"Combo " + (PYA.combos.length + 1), items:[] }, true); PYA.combos.push(r[0]); pyaRedibujar(); }
+  PYA.cambios++;
+  try{ var r = await fluReq("POST", "pdy_combos", "", { nombre:"Combo " + (PYA.combos.length + 1), items:[] }, true); PYA.cambios++; PYA.combos.push(r[0]); pyaRedibujar(); }
   catch(e){ toast("No se pudo crear el combo"); }
 }
 async function pyaComboBorrar(c){
   if(!confirm("¿Borrar " + (c.nombre || "este combo") + "?")) return;
-  try{ await fluReq("DELETE", "pdy_combos", "id=eq." + c.id); PYA.combos = PYA.combos.filter(function(x){ return x !== c; }); pyaRedibujar(); }
+  try{ await fluReq("DELETE", "pdy_combos", "id=eq." + c.id); PYA.cambios++; PYA.combos = PYA.combos.filter(function(x){ return x !== c; }); pyaRedibujar(); }
   catch(e){ toast("No se pudo borrar el combo"); }
 }
 function pyaComboFila(c){
@@ -2352,7 +2357,7 @@ function pyaCombos(pane){
   pane.appendChild(el("div", { cls:"pya-w", id:"pya-w" }, el("table", { cls:"pya-t pya-c" }, el("thead", {}, h), tb)));
   pane.appendChild(el("button", { cls:"btn", type:"button", style:"margin-top:3mm", text:"+ Combo", onClick:pyaComboNuevo }));
 }
-function pyaRedibujar(){ var w = $("pya-w"), x = w ? w.scrollLeft : 0; render(); w = $("pya-w"); if(w) w.scrollLeft = x; }
+function pyaRedibujar(){ var w = $("pya-w"), x = w ? w.scrollLeft : 0, y = w ? w.scrollTop : 0; render(); w = $("pya-w"); if(w){ w.scrollLeft = x; w.scrollTop = y; } }
 
 /* ---------- arranque ---------- */
 ACCESO.entrar("administracion", openPanel);

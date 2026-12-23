@@ -33,7 +33,7 @@ export async function onRequestGet({ request, env }) {
     });
 
     const productos = prods.data
-      .filter((p) => (p.attributes || {}).active !== false)
+      .filter((p) => (p.attributes || {}).active === true)
       .map((p) => {
         const a = p.attributes || {};
         const cid = (((p.relationships || {}).productCategory || {}).data || {}).id || catDeProd[p.id];
