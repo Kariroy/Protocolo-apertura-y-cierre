@@ -324,7 +324,7 @@
   .rts .rlist > .rt-sec, .rts .rlist > .sec{ margin-left:16px; margin-right:16px; }
   /* tabla Ítem · Hecho · No hecho (igual que en Mise) */
   .qrol{ display:flex; align-items:center; justify-content:space-between; width:100%; min-height:48px; padding:0 16px; border:0; border-bottom:1px solid var(--accent); border-radius:0; background:var(--accent); color:#fff; font:700 16px Archivo,sans-serif; cursor:pointer; }
-  .qrol + .qrol{ border-top:1px solid #fff; } .qrol.ok{ background:var(--green); border-color:var(--green); } .qrol small{ font:700 12px 'IBM Plex Mono',monospace; }
+  .qrol + .qrol{ border-top:1px solid #fff; } .qrol small{ font:700 12px 'IBM Plex Mono',monospace; }
   .qr{ display:grid; grid-template-columns:minmax(0,1fr) 62px 62px; border-bottom:1px solid #d5ccb9; background:var(--card); }
   .qr > * + *{ border-left:1px solid #d5ccb9; }
   .qi{ display:flex; align-items:center; min-width:0; padding:10px 4px 10px 16px; font:500 16px/1.25 Archivo,sans-serif; }
@@ -2360,7 +2360,7 @@ function rtHomeCard(){
 }
 var rtVolver = "home";
 function salirRutinas(){ var a = rtVolver; rtVolver = "home"; rtAllView = false; if(a === "home") goHome(); else irA(a); }
-function openRutinas(){ rtCur = rtToday(); state.screen = "rutinas"; render(); rtFetchSoon(10); prodSoon(10); }
+function openRutinas(){ Object.keys(SEC_OPEN).forEach(function(k){ if(/^(mp|td):/.test(k)) delete SEC_OPEN[k]; }); rtCur = rtToday(); state.screen = "rutinas"; render(); rtFetchSoon(10); prodSoon(10); }
 
 /* ---- pantalla de Rutinas ---- */
 function renderRutinas(wrap){
@@ -2377,30 +2377,36 @@ function renderRutinas(wrap){
   })(rtAdd(mon, i), i);
   wrap.appendChild(week);
 
-  /* una tabla por rol (plegable si hay más de uno) y adentro por secciones: lo que salió de la mise y las fijas, juntas */
+  /* bloques plegables: lo que salió del chequeo de Mise y, aparte, las tareas del día de cada rol; adentro, por secciones */
   var list = el("div", { cls:"rlist", "data-k":"dia:" + rtKey(cur) });
-  var roles = sortRoles(YO).filter(function(rol){ return tdCuenta(cur, rol).n; });
+  var bloques = [], prod = prodDe(cur);
+  sortRoles(YO).forEach(function(rol){
+    if(rol === prodRol() && prod.length) bloques.push({ k:"mp:" + rol, nom:"Mise and Please · " + rolNombre(rol), prod:prod, fijas:[], h:prod.filter(function(f){ return f.done || f.no_hecho; }).length });
+    var fijas = rtFor(cur, rol);
+    if(fijas.length) bloques.push({ k:"td:" + rol, nom:"Tareas del día · " + rolNombre(rol), prod:[], fijas:fijas, h:fijas.filter(function(r){ return rtIsDone(cur, r) || rtIsMiss(cur, r); }).length });
+  });
   if(!YO.length) list.appendChild(el("div", { cls:"rt-empty", text:"Elegí tu rol en Ajustes → Estoy como." }));
-  else if(!roles.length) list.appendChild(el("div", { cls:"rt-empty", text:"No hay tareas para este día." }));
-  roles.forEach(function(rol){
-    var c = tdCuenta(cur, rol), ok = c.h === c.n, sk = "td:" + rol, open = roles.length === 1 || ((sk in SEC_OPEN) ? SEC_OPEN[sk] : !ok);
-    if(roles.length > 1) list.appendChild(el("button", { cls:"qrol"+(ok?" ok":""), "aria-expanded":String(open), onClick:function(){ SEC_OPEN[sk] = !open; render(); } },
-      el("span", { text:rolNombre(rol) }), el("small", { text:(ok ? "✓ " : "") + c.h + "/" + c.n + (open ? "  ▲" : "  ▼") })));
-    if(open) list.appendChild(tdTabla(rol, cur, isFuture));
+  else if(!bloques.length) list.appendChild(el("div", { cls:"rt-empty", text:"No hay tareas para este día." }));
+  bloques.forEach(function(b){
+    var n = b.prod.length + b.fijas.length, ok = b.h === n, sk = b.k + ":" + rtKey(cur);
+    if(!(sk in SEC_OPEN)) SEC_OPEN[sk] = !ok;   // lo completo arranca cerrado; al terminarlo mientras se mira, no se cierra de golpe
+    var open = SEC_OPEN[sk];
+    list.appendChild(el("button", { cls:"qrol", "aria-expanded":String(open), onClick:function(){ SEC_OPEN[sk] = !open; render(); } },
+      el("span", { text:b.nom }), el("small", { text:(ok ? "✓ " : "") + b.h + "/" + n + (open ? "  ▲" : "  ▼") })));
+    if(open) list.appendChild(tdTabla(b.prod, b.fijas, cur, isFuture));
   });
   wrap.appendChild(list);
 
   if(!sb || RT.err) wrap.appendChild(el("div", { cls:"synced off rt-off", text: sb ? "No se pudo sincronizar" : "Sin conexión" }));
   if(rtPuedeSueltas() && !isFuture) wrap.appendChild(el("button", { cls:"rt-mas", type:"button", text:"+", "aria-label":"Agregar tarea de hoy", onClick:function(){ rtSuelta(rtCur); } }));
 }
-function tdTabla(rol, d, futuro){
+function tdTabla(prod, fijas, d, futuro){
   var secs = [], tabla = el("div", { cls:"qt", role:"table" });
   function sec(nom){
     var k = rtNorm2(nom).trim(), x = secs.filter(function(y){ return y.k === k; })[0];
     if(!x) secs.push(x = { k:k, nom:nom, filas:[] });
     return x;
   }
-  var fijas = rtFor(d, rol), prod = rol === prodRol() ? prodDe(d) : [];
   PROD.cats.forEach(function(c){   // primero las secciones de la mise, en su orden
     if(prod.some(function(f){ return f.cat === c; }) || fijas.some(function(r){ return rtNorm2(r.seccion).trim() === rtNorm2(c).trim(); })) sec(c);
   });
@@ -2541,7 +2547,7 @@ function rtSuelta(d){
     var k = rtKey(d);
     var r = rtNorm({ id:rtUid(), rol:rol, nombre:v, dias:[], momento:"libre", hora:"", pasa:0, position:100000 + RT.rutinas.length, creada:k, fecha:k });
     RT.rutinas.push(r);
-    SEC_OPEN["td:" + rol] = true;
+    SEC_OPEN["td:" + rol + ":" + k] = true;
     close();
     rtWrite(function(){ return sb.from("rutinas").insert(rtRowOut(r)); });
     if(YO.indexOf(rol) < 0) rtAsk({ title:"Agregada para " + rolNombre(rol) + ".", ok:"Listo" }, function(){});   // no es tu rol: acá no aparece
