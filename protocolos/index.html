@@ -295,6 +295,13 @@
      ============================================================ */
   .rt-card{ display:flex; align-items:center; gap:14px; width:100%; padding:16px 18px; margin-bottom:14px; flex-shrink:0;
     border:1px solid var(--line); border-left:1mm solid var(--accent); border-radius:2mm; background:var(--card); cursor:pointer; text-align:left; font-family:inherit; }
+  .pasos{ display:grid; grid-auto-rows:1fr; gap:12px; }   /* todas del alto de la más alta */
+  .pasos .rt-card{ margin:0; min-height:92px; text-decoration:none; }
+  .rt-card .ic{ width:44px; height:44px; flex:none; display:grid; place-items:center; border-radius:1.5mm; background:var(--accent); color:#fff; font-size:20px; }
+  .rt-card .ic.ok{ background:var(--green); }
+  .rt-card .tx{ flex:1; min-width:0; }
+  .rt-card svg{ flex:none; }
+  .rt-card .s.off{ color:var(--amber); }
   .rt-card.locked{ opacity:.6; }
   .rt-card:active{ transform:scale(.985); }
   .rt-card .t{ font:700 19px/1.15 Archivo,sans-serif; color:var(--ink); }
@@ -886,13 +893,13 @@ function pasoTrabado(paso){
   if(paso === "tareas" && misePara() && !miseEstado().ok) return "la lista de Mise and Please";
   return null;
 }
-/* tarjeta de un paso todavía bloqueado: se ve gris y al tocarla dice qué falta */
+/* tarjeta de un paso todavía bloqueado: se ve gris con candado; qué falta lo dice recién al tocarla */
 function trabar(card, falta){
   var aviso = "Se desbloquea al terminar " + falta;
   card.classList.add("locked");
   card.setAttribute("aria-disabled", "true");
-  var s = card.querySelector(".s"); if(s){ s.className = "s"; s.textContent = "🔒 " + aviso; }
-  var pc = card.querySelector(".pc"); if(pc) pc.remove();
+  card.querySelectorAll(".s,.pc").forEach(function(n){ n.remove(); });
+  card.replaceChild(el("span", { text:"🔒", "aria-label":aviso }), card.lastChild);
   card.addEventListener("click", function(e){ e.preventDefault(); e.stopImmediatePropagation(); rtAsk({ title:aviso + ".", ok:"Entendido" }, function(){}); }, true);
   return card;
 }
@@ -1104,61 +1111,36 @@ function renderHome(wrap){
     )
   ));
   wrap.appendChild(el("header", { cls:"top" },
-    el("h1", { text:"Tareas" }),
-    el("span", { cls:"sub", text:"El día, paso a paso" })
+    el("h1", { text:"Tareas" })
   ));
 
   wrap.appendChild(yoBar());
 
-  var grid = el("div", { cls:"day", style:{ display:"flex", flexDirection:"column", gap:"12px", flex:"1", minHeight:"0", overflowY:"auto" } });
+  var scroll = el("div", { cls:"day", style:{ flex:"1", minHeight:"0", overflowY:"auto" } });
+  var grid = el("div", { cls:"pasos" }); scroll.appendChild(grid);
   if(!YO.length){
     grid.appendChild(el("div", { cls:"lockmsg", text:"Elegí arriba con qué rol usás este dispositivo para ver tus tareas del día." }));
-    wrap.appendChild(grid);
+    wrap.appendChild(scroll);
     return;
   }
   function protoBtn(k){
-    var p = PROTOCOLOS[k], est = homeEstado(k);
-    var iconBox = el("div", { style:{ width:"52px", height:"52px", borderRadius:"1.5mm", flexShrink:"0", display:"grid", placeItems:"center", background:p.accent, color:"#fff" } }, icon(p.icon, 28, "#fff", 2.2));
-    var btn = el("button", {
-      onClick: function(){ openProto(k); },
-      style:{ display:"flex", alignItems:"center", gap:"16px", padding:"20px 18px", borderRadius:"2mm",
-        cursor:"pointer", border:"1px solid "+p.accent+"40", background:p.accentSoft, textAlign:"left", width:"100%",
-        flex:"1 0 auto", minHeight:"96px", transition:"transform .12s ease" }
-    },
-      iconBox,
-      el("div", { style:{ flex:"1" } },
-        el("div", { style:{ fontSize:"20px", fontWeight:"700", color:p.ink, lineHeight:"1.2", letterSpacing:"-.01em" }, text:p.nombre }),
-        el("div", { cls:"plim"+(est.ok?" ok":""), text:est.txt }),
-        horarioTxt(k) ? el("div", { cls:"plim"+(fueraHora(k)?" off":""), text:
-            fueraHora(k)==="antes" ? ("Todavía no · abre a las "+DESDE[k])
-          : fueraHora(k)==="despues" ? ("Cerrado · era hasta las "+HASTA[k])
-          : cap(horarioTxt(k)) }) : null
-      ),
-      icon("chevron", 24, p.accent)
-    );
-    btn.addEventListener("pointerdown", function(){ btn.style.transform = "scale(.985)"; });
-    btn.addEventListener("pointerup", function(){ btn.style.transform = "scale(1)"; });
-    btn.addEventListener("pointerleave", function(){ btn.style.transform = "scale(1)"; });
-    return btn;
+    var p = PROTOCOLOS[k], est = homeEstado(k), fh = fueraHora(k);
+    return pasoCard(el("button", { cls:"rt-card", onClick:function(){ openProto(k); } }), est.ok, icon(p.icon, 24, "#fff", 2.2), p.nombre, est.txt,
+      horarioTxt(k) ? el("div", { cls:"s"+(fh?" off":""), text:
+          fh==="antes" ? ("Todavía no · abre a las "+DESDE[k])
+        : fh==="despues" ? ("Cerrado · era hasta las "+HASTA[k])
+        : cap(horarioTxt(k)) }) : null);
   }
   function miseCard(){
     var est = miseEstado();
-    return el("a", { cls:"rt-card", href:"../mise/", style:{ marginBottom:"0", textDecoration:"none" } },
-      el("div", { style:{ width:"44px", height:"44px", borderRadius:"1.5mm", background:est.ok ? "var(--green)" : "var(--accent)", color:"#fff", display:"grid", placeItems:"center", fontSize:"20px", flexShrink:"0" }, text: est.ok ? "✓" : "☰" }),
-      el("div", null, el("div", { cls:"t", text:"Lista de Mise and Please" }), el("div", { cls:"s"+(est.ok?" ok":""), text:est.txt })),
-      icon("chevron", 22, "var(--accent)")
-    );
+    return pasoCard(el("a", { cls:"rt-card", href:"../mise/" }), est.ok, "☰", "Lista de Mise and Please", est.txt);
   }
   /* el día en orden: Apertura → Mise and Please → Tareas del día → Cierre (cada bloque, solo si tus roles tienen algo) */
   if(protoParaMi("apertura")) grid.appendChild(protoBtn("apertura"));
   if(misePara()){ var mc = miseCard(), fm = pasoTrabado("mise"); grid.appendChild(fm ? trabar(mc, fm) : mc); }
-  var rc = rtHomeCard(); if(rc){ rc.style.marginBottom = "0"; var ft = pasoTrabado("tareas"); grid.appendChild(ft ? trabar(rc, ft) : rc); }
+  var rc = rtHomeCard(); if(rc){ var ft = pasoTrabado("tareas"); grid.appendChild(ft ? trabar(rc, ft) : rc); }
   if(protoParaMi("cierre")) grid.appendChild(protoBtn("cierre"));
-  wrap.appendChild(grid);
-
-  var hint = el("p", { style:{ textAlign:"center", margin:"16px 0 0", fontSize:"12.5px", color:"var(--muted)", lineHeight:"1.6", flexShrink:"0" } });
-  hint.innerHTML = 'Tocá cada ítem para marcarlo. La lista es compartida: si alguien marca, todos lo ven.';
-  wrap.appendChild(hint);
+  wrap.appendChild(scroll);
 }
 
 /* ---------- CHECKLIST ---------- */
@@ -2011,18 +1993,22 @@ function rtNeedAdmin(fn){
 
 /* ---- tarjeta del inicio: Tareas del día (solo las de tus roles) ---- */
 function rtEsEncargado(){ return YO.indexOf("encargado") >= 0; }
+/* tarjeta de un paso del día: la misma para Apertura, Mise, Tareas y Cierre (CSS .pasos iguala el alto) */
+function pasoCard(card, ok, ic, titulo, estado, extra){
+  card.appendChild(el("div", { cls:"ic"+(ok?" ok":"") }, ok ? "✓" : ic));
+  card.appendChild(el("div", { cls:"tx" }, el("div", { cls:"t", text:titulo }), el("div", { cls:"s"+(ok?" ok":""), text:estado }), extra));
+  card.appendChild(icon("chevron", 22, "var(--accent)"));
+  return card;
+}
 function rtHomeCard(){
   var t = rtToday(), rs = rtFor(t);
   if(!rs.length && !rtEsEncargado()) return null;
   var hechas = rs.filter(function(r){ return rtIsDone(t, r); }).length;
   var ok = rs.length > 0 && hechas === rs.length;
   var sub = !rs.length ? "Nada para hoy" : ok ? "Tu parte ✓ · " + hechas + " de " + rs.length : (hechas + " de " + rs.length + " hechas hoy");
-  return el("button", { cls:"rt-card", onClick:openRutinas },
-    el("div", { style:{ width:"44px", height:"44px", borderRadius:"1.5mm", background: ok ? "var(--green)" : "var(--accent)", color:"#fff", display:"grid", placeItems:"center", fontSize:"22px", flexShrink:"0" }, text: ok ? "✓" : "↻" }),
-    el("div", null, el("div", { cls:"t", text:"Tareas del día" }), el("div", { cls:"s"+(ok?" ok":""), text:sub })),
-    rs.length ? el("div", { cls:"pc", text: Math.round(hechas*100/rs.length) + "%" }) : null,
-    icon("chevron", 22, "var(--accent)")
-  );
+  var card = pasoCard(el("button", { cls:"rt-card", onClick:openRutinas }), ok, "↻", "Tareas del día", sub);
+  if(rs.length) card.insertBefore(el("div", { cls:"pc", text: Math.round(hechas*100/rs.length) + "%" }), card.lastChild);
+  return card;
 }
 function openRutinas(){ rtCur = rtToday(); state.screen = "rutinas"; render(); rtFetchSoon(10); }
 
