@@ -302,7 +302,7 @@
   .rt-card .tx{ flex:1; min-width:0; }
   .rt-card svg{ flex:none; }
   .rt-card .s.off{ color:var(--amber); }
-  .rt-card.locked{ opacity:.6; }
+  .rt-card.locked, .rt-card.dim{ opacity:.55; }   /* dim = ya terminado o fuera de su horario: queda resaltado solo lo que hay que hacer */
   .rt-card:active{ transform:scale(.985); }
   .rt-card .t{ font:700 19px/1.15 Archivo,sans-serif; color:var(--ink); }
   .rt-card .s{ font:700 8pt/1.2 'IBM Plex Mono',monospace; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); margin-top:5px; }
@@ -1125,7 +1125,7 @@ function renderHome(wrap){
   }
   function protoBtn(k){
     var p = PROTOCOLOS[k], est = homeEstado(k), fh = fueraHora(k);
-    return pasoCard(el("button", { cls:"rt-card", onClick:function(){ openProto(k); } }), est.ok, icon(p.icon, 24, "#fff", 2.2), p.nombre, est.txt,
+    return pasoCard(el("button", { cls:"rt-card"+(est.ok || fh ? " dim" : ""), onClick:function(){ openProto(k); } }), est.ok, icon(p.icon, 24, "#fff", 2.2), p.nombre, est.txt,
       horarioTxt(k) ? el("div", { cls:"s"+(fh?" off":""), text:
           fh==="antes" ? ("Todavía no · abre a las "+DESDE[k])
         : fh==="despues" ? ("Cerrado · era hasta las "+HASTA[k])
@@ -1133,7 +1133,7 @@ function renderHome(wrap){
   }
   function miseCard(){
     var est = miseEstado();
-    return pasoCard(el("a", { cls:"rt-card", href:"../mise/" }), est.ok, "☰", "Lista de Mise and Please", est.txt);
+    return pasoCard(el("a", { cls:"rt-card"+(est.completa ? " dim" : ""), href:"../mise/" }), est.ok, "☰", "Lista de Mise and Please", est.txt);
   }
   /* el día en orden: Apertura → Mise and Please → Tareas del día → Cierre (cada bloque, solo si tus roles tienen algo) */
   if(protoParaMi("apertura")) grid.appendChild(protoBtn("apertura"));
@@ -2006,7 +2006,7 @@ function rtHomeCard(){
   var hechas = rs.filter(function(r){ return rtIsDone(t, r); }).length;
   var ok = rs.length > 0 && hechas === rs.length;
   var sub = !rs.length ? "Nada para hoy" : ok ? "Tu parte ✓ · " + hechas + " de " + rs.length : (hechas + " de " + rs.length + " hechas hoy");
-  var card = pasoCard(el("button", { cls:"rt-card", onClick:openRutinas }), ok, "↻", "Tareas del día", sub);
+  var card = pasoCard(el("button", { cls:"rt-card"+(ok ? " dim" : ""), onClick:openRutinas }), ok, "↻", "Tareas del día", sub);
   if(rs.length) card.insertBefore(el("div", { cls:"pc", text: Math.round(hechas*100/rs.length) + "%" }), card.lastChild);
   return card;
 }
