@@ -1850,6 +1850,12 @@ function arqFormEl(){
   block.className = "arq-top";
   [["Fecha", fecha], ["Turno", turno], ["Total efectivo", copia("arq-cop-ef", "total efectivo")], ["Total débito", copia("arq-cop-tar", "total débito")], ["Propina", copia("arq-cop-prop", "propina")]].forEach(function(x){
     block.appendChild(el("div", {}, el("span", { text:x[0] }), x[1])); });
+  /* guardar / empezar de cero, justo debajo de la tablita */
+  var g = el("button", { cls:"btn", type:"button", text: ARQ.guardando ? "Guardando…" : (F.id ? "Guardar cambios" : "Guardar arqueo"), onClick:arqGuardar });
+  if(!ARQ.lista || ARQ.guardando) g.disabled = true;
+  var limpiar = el("button", { cls:"btn ghost", type:"button", text:"Empezar de cero",
+    onClick:function(){ if(!arqVacio(F) && !confirm("¿Borrar lo cargado y empezar un arqueo nuevo?")) return; ARQ.form = arqFormNuevo(); arqBorrarBorrador(); ARQ.msg = ""; render(); } });
+  form.appendChild(el("div", { cls:"bal-save" }, el("span", { cls:"bal-msg" + (ARQ.msgErr ? " err" : ""), text:ARQ.msg }), limpiar, g));
   if(F.id) form.appendChild(el("button", { cls:"btn ghost", type:"button", text:"Cancelar edición", style:"margin:0 0 5mm",
     onClick:function(){ ARQ.form = arqFormNuevo(); arqBorrarBorrador(); ARQ.msg = ""; render(); } }));
 
@@ -1913,11 +1919,6 @@ function arqFormEl(){
   block.appendChild(el("button", { cls:"bal-add", type:"button", text:"+ Tarjeta",
     onClick:function(){ F.tarjetas.push({ tipo:"", monto:"", propina:"" }); arqGuardarBorrador(); render(); } }));
 
-  var g = el("button", { cls:"btn", type:"button", text: ARQ.guardando ? "Guardando…" : (F.id ? "Guardar cambios" : "Guardar arqueo"), onClick:arqGuardar });
-  if(!ARQ.lista || ARQ.guardando) g.disabled = true;
-  var limpiar = el("button", { cls:"btn ghost", type:"button", text:"Empezar de cero",
-    onClick:function(){ if(!arqVacio(F) && !confirm("¿Borrar lo cargado y empezar un arqueo nuevo?")) return; ARQ.form = arqFormNuevo(); arqBorrarBorrador(); ARQ.msg = ""; render(); } });
-  form.appendChild(el("div", { cls:"bal-save" }, el("span", { cls:"bal-msg" + (ARQ.msgErr ? " err" : ""), text:ARQ.msg }), limpiar, g));
   form.addEventListener("keydown", arqEnter);
   setTimeout(arqCuentas, 0);
   return form;
