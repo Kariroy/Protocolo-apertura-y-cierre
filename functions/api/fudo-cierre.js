@@ -4,8 +4,8 @@
 // (FUDO_API_KEY, FUDO_API_SECRET): nunca llegan al navegador.
 // Acceso: header Authorization con la sesión de Google (Supabase); tiene que tener rol administracion en la tabla accesos.
 
-const SUPABASE_URL = "https://mohfvdagkqpkeutcbauu.supabase.co";
-const SUPABASE_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1vaGZ2ZGFna3Fwa2V1dGNiYXV1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk4NTU5NzMsImV4cCI6MjEwNTQzMTk3M30.KKfVxaBjPfvg7XVfqZlIQW0coXj_kWyKxfUomlN7VWg";
+export const SUPABASE_URL = "https://mohfvdagkqpkeutcbauu.supabase.co";
+export const SUPABASE_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1vaGZ2ZGFna3Fwa2V1dGNiYXV1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk4NTU5NzMsImV4cCI6MjEwNTQzMTk3M30.KKfVxaBjPfvg7XVfqZlIQW0coXj_kWyKxfUomlN7VWg";
 const API = "https://api.fu.do/v1alpha1";
 const PAGE = 500;
 
