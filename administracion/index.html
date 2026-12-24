@@ -689,8 +689,6 @@ window.addEventListener("hashchange", function(){
 
 function irA(sec){ location.hash = sec; }
 function renderMenu(pane){
-  /* cartel de demostración (24-dic-2026): borrar esta línea para sacarlo */
-  pane.appendChild(el("div", { style:"margin:0 0 5mm;padding:6mm 5mm;background:#1f4e96;color:#fff;border-radius:2mm;font:700 17pt/1.25 Archivo,sans-serif;text-align:center", text:"¡Hola Jorge y Leticia! ¿Cómo están?" }));
   var g = el("div", { cls:"menu-grid" });
   [["balance", "Balance", "Proyección, balance semanal y gastos fijos"],
    ["arqueo", "Arqueo de caja", "Contar billetes, tarjetas y registrar la propina de cada cierre"],
