@@ -418,6 +418,7 @@
   @media (max-width:700px){ .com-f{grid-template-columns:1fr 1fr} .com-f .ancho,.com-f .btn{grid-column:1/-1} .com-f .bal-in,.com-t td.ed input{font-size:16px} .com-t td.ed input{height:42px} }
   .pya-items > div{display:grid;grid-template-columns:46px minmax(0,1fr) auto auto;align-items:center;gap:2mm;margin-bottom:1mm;min-width:320px}
   .pya-items input,.pya-add{height:28px;border:1px solid var(--line);border-radius:1mm;background:#f7f9fd;padding:0 1.4mm;font:500 9pt/1 Archivo,sans-serif;color:var(--ink)}
+  .pya-adds{display:flex;gap:1.4mm;margin:0} .pya-adds .pya-add:last-child{width:auto;flex:none}
   .pya-add{width:100%;text-align:left;color:var(--accent);font-weight:600;cursor:pointer} .pya-items small{color:var(--muted)} .pya-items small.neg{color:var(--warn);font-weight:700}
   /* arqueo en bloques + totales para copiar + registro en tabla */
   .arq-b{background:var(--card,#fff);border:1px solid #d5ccb9;margin-bottom:5mm;padding:3mm 3.6mm}
@@ -2196,7 +2197,7 @@ function arqTabla(lista, nunca){
    precio en PedidosYa, descuento, si está disponible y el comentario se cargan acá: tabla pdy_productos (migración 032), una fila por producto (fudo_id).
    Se guarda solo al salir de cada celda. Las cuentas son las de la planilla y no se guardan. */
 var PYA_COMISION = 35;
-var PYA = { prods:null, err:null, datos:{}, cargando:false, at:0, filtros:{}, orden:null, vista:"prod", combos:[], cambios:0 };
+var PYA = { prods:null, err:null, datos:{}, cargando:false, at:0, filtros:{}, orden:null, vista:"prod", ings:null, combos:[], cambios:0 };
 // vender algo de costo c a precio w en PedidosYa con un descuento (%): igual para un producto que para un combo
 function pyaVenta(x, w, desc, c){
   x.w = w; x.desc = montoDe(desc) || null;
@@ -2247,13 +2248,13 @@ async function loadPya(){
       fetch("../api/fudo-productos", { headers:{ Authorization:"Bearer " + (await ACCESO.token()) } }).then(async function(res){
         var j = {}; try{ j = await res.json(); }catch(e){}
         if(!res.ok || !j.productos) throw new Error(j.error || ("error " + res.status));
-        return j.productos;
+        return j;
       }),
       fluReq("GET", "pdy_productos", "select=fudo_id,disponible,precio,descuento,comentario"),
       fluReq("GET", "pdy_combos", "select=*&order=orden.asc,id.asc")
     ]);
     if(cambios !== PYA.cambios){ PYA.cargando = false; PYA.at = Date.now(); return; }   // se editó algo mientras cargaba: no pisarlo
-    PYA.prods = r[0]; PYA.datos = {}; r[1].forEach(function(d){ PYA.datos[d.fudo_id] = d; }); PYA.combos = r[2]; PYA.err = null; PYA.at = Date.now();
+    PYA.prods = r[0].productos; PYA.ings = r[0].ingredientes || null; PYA.datos = {}; r[1].forEach(function(d){ PYA.datos[d.fudo_id] = d; }); PYA.combos = r[2]; PYA.err = null; PYA.at = Date.now();
   }catch(e){ if(!PYA.prods) PYA.err = e.sinTabla ? "sin-tabla" : e.message; PYA.at = Date.now(); }
   PYA.cargando = false;
   var a = document.activeElement;
@@ -2365,18 +2366,20 @@ function pyaProductos(pane){
   pane.appendChild(el("div", { cls:"pya-w", id:"pya-w" }, el("table", { cls:"pya-t" }, el("thead", {}, h), tb)));
 }
 /* Combos: tabla pdy_combos (migraciones 032, 036 y 037). Los borradores (borrador = true) van abajo, aparte; un combo nuevo arranca como borrador.
-   El # se arrastra para mover el combo (orden); si cae en la otra parte, cambia de estado. items = [{ id: producto de Fudo, cant }]; el costo sale siempre del costo actual de cada producto. */
+   El # se arrastra para mover el combo (orden); si cae en la otra parte, cambia de estado. items = [{ id: producto de Fudo, cant }] o [{ ing: ingrediente de Fudo, cant }]
+   (la caja, por ejemplo: suma costo, no precio en el local); el costo sale siempre del costo actual de cada uno. */
 var PYA_COMBO_COLS = [
   { k:"local", t:"Por separado en el local", n:"$" }, { k:"costo", t:"Costo", n:"$" },
   { k:"w", t:"Precio del combo", n:"in", campo:"precio" }, { k:"desc", t:"Descuento %", n:"in%", campo:"descuento" }, { k:"descM", t:"Descuento $", n:"$" }, { k:"fin", t:"Precio con descuento", n:"$" },
   { k:"com", t:"Comisión " + PYA_COMISION + " %", n:"$" }, { k:"costoTot", t:"Costo + comisión", n:"$" }, { k:"margenW", t:"Margen", n:"$" }, { k:"margenWPc", t:"Margen %", n:"%" }
 ];
 function pyaProd(id){ return PYA.prods.filter(function(p){ return p.id === Number(id); })[0]; }
+function pyaIng(id){ return (PYA.ings || []).filter(function(p){ return p.id === Number(id); })[0]; }
 function pyaComboCuentas(c){
   var x = { local:0, costo:0 };
   // si a un producto le falta el costo (o ya no está en Fudo), el del combo queda vacío: no se muestra un margen que no es
   function suma(k, v, n){ x[k] = x[k] == null || v == null ? null : x[k] + v * n; }
-  c.items.forEach(function(i){ var p = pyaProd(i.id) || {}; suma("local", p.precio, i.cant); suma("costo", p.costo, i.cant); });
+  c.items.forEach(function(i){ var p = (i.ing ? pyaIng(i.ing) : pyaProd(i.id)) || {}; suma("local", i.ing ? 0 : p.precio, i.cant); suma("costo", p.costo, i.cant); });
   if(!c.items.length) x.local = x.costo = null;
   pyaVenta(x, c.precio == null ? null : montoDe(c.precio), c.descuento, x.costo);
   x.descM = x.desc && x.fin != null ? x.w - x.fin : null;
@@ -2413,39 +2416,42 @@ function pyaComboFila(c){
   });
 }
 // buscador de productos: tocar uno (o Enter = el primero) lo suma y queda abierto para seguir; se cierra tocando afuera o con Escape
-function pyaBuscar(c){
+// ing = true: busca en los ingredientes de Fudo (la caja, la bolsa…)
+function pyaBuscar(c, ing){
+  if(ing && !PYA.ings){ toast("No se pudieron traer los ingredientes de Fudo"); return; }
   function norm(t){ return String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
-  var todos = PYA.prods.slice().sort(function(a, b){ return a.categoria.localeCompare(b.categoria, "es") || a.nombre.localeCompare(b.nombre, "es"); });
-  var busca = el("input", { type:"text", placeholder:"Buscar producto…", "aria-label":"Buscar producto" }), caja = el("div", { cls:"plist" }), ver = [];
+  var k = ing ? "ing" : "id", que = ing ? "ingrediente" : "producto";
+  var todos = ing ? PYA.ings.slice().sort(function(a, b){ return a.nombre.localeCompare(b.nombre, "es"); }) : PYA.prods.slice().sort(function(a, b){ return a.categoria.localeCompare(b.categoria, "es") || a.nombre.localeCompare(b.nombre, "es"); });
+  var busca = el("input", { type:"text", placeholder:"Buscar " + que + "…", "aria-label":"Buscar " + que }), caja = el("div", { cls:"plist" }), ver = [];
   function sumar(p){
-    var ya = c.items.some(function(q){ return q.id === p.id; });
-    pyaComboGuardar(c, { items: ya ? c.items.map(function(q){ return q.id === p.id ? { id:q.id, cant:q.cant + 1 } : q; }) : c.items.concat({ id:p.id, cant:1 }) });
+    var ya = c.items.some(function(q){ return q[k] === p.id; }), nuevo = { cant:1 }; nuevo[k] = p.id;
+    pyaComboGuardar(c, { items: ya ? c.items.map(function(q){ return q[k] === p.id ? Object.assign({}, q, { cant:q.cant + 1 }) : q; }) : c.items.concat(nuevo) });
     busca.value = ""; pintar(); ubicar(); busca.focus();
   }
   function pintar(){
     var palabras = norm(busca.value).split(/\s+/).filter(Boolean), cat = null;
-    ver = todos.filter(function(p){ var t = norm(p.nombre + " " + p.categoria); return palabras.every(function(w){ return t.indexOf(w) >= 0; }); });
+    ver = todos.filter(function(p){ var t = norm(p.nombre + " " + (p.categoria || "")); return palabras.every(function(w){ return t.indexOf(w) >= 0; }); });
     // con búsqueda: primero el nombre igual, después los que empiezan así, después el resto (y sin separar por categoría)
     var q = palabras.join(" ");
     function rango(p){ var t = norm(p.nombre); return t === q ? 0 : t.indexOf(q) === 0 ? 1 : t.indexOf(q) > 0 ? 2 : 3; }
     if(q) ver = ver.map(function(p){ return [rango(p), p]; }).sort(function(a, b){ return a[0] - b[0]; }).map(function(x){ return x[1]; });
     caja.textContent = ""; caja.scrollTop = 0;
     ver.forEach(function(p){
-      if(!q && p.categoria !== cat){ cat = p.categoria; caja.appendChild(el("div", { cls:"pcat", text:cat })); }
+      if(!q && !ing && p.categoria !== cat){ cat = p.categoria; caja.appendChild(el("div", { cls:"pcat", text:cat })); }
       caja.appendChild(el("button", { type:"button", cls:"pprod", onClick:function(){ sumar(p); } }, el("span", { text:p.nombre }),
-        el("small", { cls:p.costo == null ? "neg" : "", text:p.costo == null ? "sin costo" : montoTexto(p.costo) })));
+        el("small", { cls:p.costo == null ? "neg" : "", text:p.costo == null ? "sin costo" : montoTexto(p.costo) + (ing && p.unidad !== "unidad" ? " / " + p.unidad : "") })));
     });
     if(!ver.length) caja.appendChild(el("div", { cls:"pcat", text:"Sin resultados" }));
   }
   busca.addEventListener("input", pintar);
   busca.addEventListener("keydown", function(e){ if(e.key === "Enter" && busca.value.trim() && ver[0]){ e.preventDefault(); sumar(ver[0]); } });
-  var pop = el("div", { cls:"fpop pya-pop", role:"dialog", "aria-label":"Agregar producto a " + c.nombre }, el("div", { cls:"psearch" }, busca), caja);
+  var pop = el("div", { cls:"fpop pya-pop", role:"dialog", "aria-label":"Agregar " + que + " a " + c.nombre }, el("div", { cls:"psearch" }, busca), caja);
   pop.addEventListener("keydown", function(e){ if(e.key === "Escape") arqCerrarFiltro(); });
   function ubicar(){
-    var b = document.querySelector('[data-add="' + c.id + '"]'); if(!b) return;
+    var b = document.querySelector('[data-add="' + k + c.id + '"]'); if(!b) return;
     var a = b.getBoundingClientRect(), y = a.bottom + 4;
     if(y + pop.offsetHeight > innerHeight - 70) y = Math.max(8, a.top - 4 - pop.offsetHeight);
-    pop.style.top = y + "px"; pop.style.left = a.left + "px";
+    pop.style.top = y + "px"; pop.style.left = Math.max(8, Math.min(a.left, innerWidth - pop.offsetWidth - 8)) + "px";
   }
   document.body.appendChild(el("div", { cls:"fscrim", onClick:arqCerrarFiltro })); document.body.appendChild(pop);
   pintar(); ubicar(); busca.focus();
@@ -2519,19 +2525,21 @@ function pyaCombos(pane){
     nom.addEventListener("change", function(){ pyaComboGuardar(c, { nombre:espaciosB(nom.value) || "Combo" }); });
     var lista = el("td", { cls:"pya-items" });
     c.items.forEach(function(it, n){
-      var p = pyaProd(it.id), cant = el("input", { type:"number", min:"1", step:"1", value:String(it.cant), "aria-label":"Cantidad de " + (p ? p.nombre : "producto") });
+      var p = it.ing ? pyaIng(it.ing) : pyaProd(it.id), cant = el("input", { type:"number", min:it.ing ? "0" : "1", step:it.ing ? "any" : "1", value:String(it.cant), "aria-label":"Cantidad de " + (p ? p.nombre : "producto") });
       function con(f){ pyaComboGuardar(c, { items:c.items.map(function(q, m){ return m === n ? f(q) : q; }).filter(Boolean) }); }
-      cant.addEventListener("change", function(){ var v = Math.max(1, Math.round(num(cant.value)) || 1); con(function(q){ return { id:q.id, cant:v }; }); });
-      lista.appendChild(el("div", {}, cant, el("span", { text:p ? p.nombre : "Ya no está en Fudo" }),
+      cant.addEventListener("change", function(){ var v = num(cant.value); v = it.ing ? (v > 0 ? v : 1) : Math.max(1, Math.round(v) || 1); con(function(q){ return Object.assign({}, q, { cant:v }); }); });
+      lista.appendChild(el("div", {}, cant, el("span", { text:p ? p.nombre + (it.ing && p.unidad !== "unidad" ? " (" + p.unidad + ")" : "") : it.ing && !PYA.ings ? "Ingrediente sin cargar" : "Ya no está en Fudo" }),
         el("small", { cls:p && p.costo != null ? "" : "neg", text:p && p.costo != null ? "costo " + montoTexto(p.costo * it.cant) : "sin costo" }),
         el("button", { cls:"bal-x", type:"button", text:"×", "aria-label":"Quitar " + (p ? p.nombre : "producto"), onClick:function(){ con(function(){ return null; }); } })));
     });
-    lista.appendChild(el("button", { cls:"pya-add", type:"button", "data-add":String(c.id), "aria-label":"Agregar producto a " + c.nombre, text:"+ Agregar producto", onClick:function(){ pyaBuscar(c); } }));
+    lista.appendChild(el("p", { cls:"pya-adds" },
+      el("button", { cls:"pya-add", type:"button", "data-add":"id" + c.id, "aria-label":"Agregar producto a " + c.nombre, text:"+ Agregar producto", onClick:function(){ pyaBuscar(c); } }),
+      el("button", { cls:"pya-add", type:"button", "data-add":"ing" + c.id, "aria-label":"Agregar un ingrediente a " + c.nombre, title:"Buscar en los ingredientes de Fudo", text:"+ Otro", onClick:function(){ pyaBuscar(c, true); } })));
     var est = el("button", { cls:"pya-est" + (c.borrador ? "" : " on"), type:"button", text:c.borrador ? "Borrador" : "Activo", title:c.borrador ? "Pasar a activo" : "Pasar a borrador",
       "aria-label":c.nombre + ": " + (c.borrador ? "borrador, pasar a activo" : "activo, pasar a borrador"), onClick:function(){ pyaComboGuardar(c, { borrador:!c.borrador }); } });
-    var num = el("td", { cls:"rownum", text:String(n + 1), title:"Arrastrá para mover" });
-    var tr = el("tr", { "data-id":String(c.id) }, num, el("td", { cls:"fijo ed" }, nom), el("td", {}, est), lista);
-    num.addEventListener("pointerdown", function(e){ pyaComboArrastrar(e, tr, c); });
+    var nro = el("td", { cls:"rownum", text:String(n + 1), title:"Arrastrá para mover" });
+    var tr = el("tr", { "data-id":String(c.id) }, nro, el("td", { cls:"fijo ed" }, nom), el("td", {}, est), lista);
+    nro.addEventListener("pointerdown", function(e){ pyaComboArrastrar(e, tr, c); });
     PYA_COMBO_COLS.forEach(function(q){
       if(!q.campo){ tr.appendChild(pyaColor(el("td", { cls:"num" + (x[q.k] < 0 ? " neg" : ""), "data-combo":String(c.id), "data-k":q.k, text:pyaTxt(q, x[q.k]) }), q.k, x[q.k])); return; }
       var i = el("input", { type:"text", cls:"num", inputmode:"decimal", value:pyaTxt(q, x[q.k]), "aria-label":q.t + " de " + c.nombre });

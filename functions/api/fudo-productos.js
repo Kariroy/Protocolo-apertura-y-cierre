@@ -1,6 +1,6 @@
 // Cloudflare Pages Function → GET /api/fudo-productos
 // Trae de la API de Fudo los productos activos (categoría, subcategoría, nombre, precio y costo)
-// para Costos PedidosYa de Administración. Mismas claves y mismo acceso que /api/fudo-cierre.
+// y los ingredientes (nombre, costo y unidad), para Costos PedidosYa de Administración. Mismas claves y mismo acceso que /api/fudo-cierre.
 import { json, rolDe, token, todas } from "./fudo-cierre.js";
 
 const num = (v) => (v == null || v === "" || !isFinite(Number(v)) ? null : Number(v));
@@ -11,10 +11,12 @@ export async function onRequestGet({ request, env }) {
 
   try {
     const tk = await token(env);
-    const [cats, prods] = await Promise.all([
+    const [cats, prods, ings] = await Promise.all([
       todas(tk, "/product-categories", { include: "products,parentCategory" }),
       // cost = costo cargado a mano; componentsCost = suma de los ingredientes de la receta
       todas(tk, "/products", { "fields[product]": "active,componentsCost,cost,name,price", include: "productCategory" }),
+      // si fallan los ingredientes, los productos se muestran igual (la app avisa)
+      todas(tk, "/ingredients", { include: "unit" }).catch(() => null),
     ]);
 
     const catPorId = {};
@@ -51,9 +53,17 @@ export async function onRequestGet({ request, env }) {
         };
       });
 
+    const unidades = {};
+    if (ings) ings.included.forEach((u) => { if (u.type === "Unit") unidades[u.id] = (u.attributes || {}).name; });
+    const ingredientes = ings && ings.data.map((i) => {
+      const a = i.attributes || {};
+      const u = unidades[(((i.relationships || {}).unit || {}).data || {}).id];
+      return { id: Number(i.id), nombre: (a.name || "").trim(), costo: num(a.cost), unidad: { kg: "kg", litre: "litro" }[u] || "unidad" };
+    });
+
     // ?debug=1 → muestra un producto y una categoría tal como llegan de Fudo (sin claves)
     const debug = new URL(request.url).searchParams.get("debug") === "1";
-    return json({ ...(debug ? { debug: { producto: prods.data[0] || null, categoria: cats.data[0] || null } } : {}), productos });
+    return json({ ...(debug ? { debug: { producto: prods.data[0] || null, categoria: cats.data[0] || null } } : {}), productos, ingredientes });
   } catch (e) {
     return json({ error: e.message || String(e) }, 502);
   }

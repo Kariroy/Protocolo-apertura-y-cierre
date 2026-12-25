@@ -6,6 +6,7 @@ No es un changelog de todo: solo lo que afecta a otra app, al hub, a la base o a
 
 ---
 
+- **25-dic-2026 · Administración** · Combos de Costos PedidosYa: botón **+ Otro** para sumar ingredientes de Fudo (la caja, por ejemplo); en `pdy_combos.items` van como `{ "ing": id, "cant": n }`. `/api/fudo-productos` ahora devuelve también `ingredientes`. Sin cambios en la base.
 - **25-dic-2026 · Administración** · Combos de Costos PedidosYa: se ordenan arrastrando el **#** (como en Tareas, Mise y Stock); soltar en la otra parte cambia activo/borrador. Base: `pdy_combos.orden` (`037`, corrida); `esquema.sql` actualizado. Próxima migración: `038`.
 - **25-dic-2026 · Administración** · Costos PedidosYa → Combos: botón **Activo / Borrador**; los borradores van abajo, aparte, y un combo nuevo arranca como borrador. Base: `pdy_combos.borrador` (`036`, corrida); `esquema.sql` actualizado. Próxima migración: `037`.
 - **25-dic-2026 · Administración** · Tarjeta nueva **Lista de compras**: qué, para qué, categoría y precio (se puede dejar vacío). Si Aurelio dicta algo para comprar, cargarlo en la tabla `compras` con todos los campos completos (usar una categoría que ya exista si sirve). Base: `035`, corrida. Queda para después: elegir qué se compra y qué no (rol director financiero). Próxima migración: `036`.
