@@ -324,7 +324,7 @@
   .rts .rlist > .rt-sec, .rts .rlist > .sec{ margin-left:16px; margin-right:16px; }
   /* tabla Ítem · Hecho · No hecho (igual que en Mise) */
   .qrol{ display:flex; align-items:center; justify-content:space-between; width:100%; min-height:48px; padding:0 16px; border:0; border-bottom:1px solid var(--accent); border-radius:0; background:var(--accent); color:#fff; font:700 16px Archivo,sans-serif; cursor:pointer; }
-  .qrol + .qrol{ border-top:1px solid #fff; } .qrol small{ font:700 12px 'IBM Plex Mono',monospace; }
+  .qrol + .qrol{ border-top:1px solid #fff; } .qrol small{ font:700 12px 'IBM Plex Mono',monospace; white-space:nowrap; } .qrol small b{ font-weight:700; } .qrol small b.ok{ padding:4px 8px; border-radius:1.5mm; background:var(--green); }
   .qr{ display:grid; grid-template-columns:minmax(0,1fr) 62px 62px; border-bottom:1px solid #d5ccb9; background:var(--card); }
   .qr > * + *{ border-left:1px solid #d5ccb9; }
   .qi{ display:flex; align-items:center; min-width:0; padding:10px 4px 10px 16px; font:500 16px/1.25 Archivo,sans-serif; }
@@ -942,6 +942,7 @@ var app = document.getElementById("app");
    El protocolo del día queda terminado cuando terminaron todos los roles que tienen ítems. Los roles son los de Rutinas. */
 var YO = (function(){ var v = lsGet("yo"); return Array.isArray(v) ? v : []; })();
 var ROLES_OK = {};    // protocolo abierto: rol → hora en que terminó su parte
+var SEC_OK = {};      // si cada bloque de Tareas del día estaba completo en el último dibujo
 var SEC_OPEN = {};    // secciones plegables: "apertura:empleado" → true/false
 function setYo(ids){ YO = ids; lsSet("yo", ids); }
 function rolPos(id){ var r = rtRolById(id); return r ? (r.position||0) : 9999; }
@@ -2389,10 +2390,11 @@ function renderRutinas(wrap){
   else if(!bloques.length) list.appendChild(el("div", { cls:"rt-empty", text:"No hay tareas para este día." }));
   bloques.forEach(function(b){
     var n = b.prod.length + b.fijas.length, ok = b.h === n, sk = b.k + ":" + rtKey(cur);
-    if(!(sk in SEC_OPEN)) SEC_OPEN[sk] = !ok;   // lo completo arranca cerrado; al terminarlo mientras se mira, no se cierra de golpe
+    if(!(sk in SEC_OPEN) || SEC_OK[sk] !== ok) SEC_OPEN[sk] = !ok;   // al completarse se pliega solo (también al recargar); si deja de estar completo, se abre
+    SEC_OK[sk] = ok;
     var open = SEC_OPEN[sk];
     list.appendChild(el("button", { cls:"qrol", "aria-expanded":String(open), onClick:function(){ SEC_OPEN[sk] = !open; render(); } },
-      el("span", { text:b.nom }), el("small", { text:(ok ? "✓ " : "") + b.h + "/" + n + (open ? "  ▲" : "  ▼") })));
+      el("span", { text:b.nom }), el("small", null, el("b", { cls:ok ? "ok" : "", text:(ok ? "✓ " : "") + b.h + "/" + n }), open ? "  ▲" : "  ▼")));
     if(open) list.appendChild(tdTabla(b.prod, b.fijas, cur, isFuture));
   });
   wrap.appendChild(list);
