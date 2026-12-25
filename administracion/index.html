@@ -785,13 +785,13 @@ function balFormNuevo(){
     if(o.pagado) return;
     pas.push({ nombre:o.concepto, monto:montoTexto(montoDe(o.monto)), tipo:"unica" }); importados.push(o.id);
   });
-  return { id:null, fecha:hoyISO(), activos:act, pasivos:pas, nota:"", importados:importados };
+  return { id:null, fecha:hoyISO(), activos:act, pasivos:pas, pdy_ventas:"", nota:"", importados:importados };
 }
 function balFormDe(b){
   return { id:b.id, fecha:String(b.fecha).slice(0,10),
     activos:(b.activos || []).map(function(a){ return { nombre:a.nombre || "", monto:montoTexto(montoDe(a.monto)), cobrar:!!a.cobrar }; }),
     pasivos:(b.pasivos || []).map(function(p){ return { nombre:p.nombre || "", monto:montoTexto(montoDe(p.monto)), tipo:tipoPas(p) }; }),
-    nota:b.nota || "" };
+    pdy_ventas: pdyCargada(b) ? montoTexto(montoDe(b.pdy_ventas)) : "", nota:b.nota || "" };
 }
 
 /* ---------- Flujo de caja: gastos fijos del mes + proyección a fin de mes (migración 015) ----------
@@ -799,6 +799,8 @@ function balFormDe(b){
    (La lista vieja "Otros a pagar", balance_otros 016, ya no se edita: lo no pagado pasa a los pasivos del próximo balance y se resta hasta entonces.)
    Comisión de tarjeta (018): se descuenta de la venta ajustada, igual que el costo de mercadería.
    Venta resto del mes = ventas 30 días / 30 × días que quedan (incluye hoy).
+   PedidosYa (034, Fudo no lo incluye): promedio por día de pdy_ventas (7 días) de los balances de los últimos 30 días × días que quedan.
+   Se le aplica el mismo recorte y costo de mercadería, y la comisión de PedidosYa (PYA_COMISION) en vez de la de tarjeta.
    Pesimista: venta ajustada = venta resto × (1 − recorte) · Normal: sin recorte.
    Plata a fin de mes = libre hoy + venta ajustada − venta ajustada × costo de mercadería.
    Libre para usar = plata a fin de mes − colchón (colchón vacío = total mensual de gastos fijos). */
@@ -843,6 +845,15 @@ async function loadFlujo(auto){
 }
 
 function mesActual(){ return hoyISO().slice(0, 7); }
+// PedidosYa: la venta bruta se carga en cada balance; la comisión es la misma de Costos PedidosYa
+function pdyCargada(b){ return b.pdy_ventas != null && String(b.pdy_ventas).trim() !== ""; }
+function pdyNeto(v){ var com = v * PYA_COMISION / 100; return { bruto:v, com:com, neto:v - com }; }
+function pdyPromedio(){
+  var p = hoyISO().split("-").map(Number), desde = new Date(Date.UTC(p[0], p[1] - 1, p[2] - 30)).toISOString().slice(0, 10);
+  var bs = (DATA.balance || []).filter(function(b){ return pdyCargada(b) && String(b.fecha).slice(0, 10) >= desde; });
+  var suma = bs.reduce(function(a, b){ return a + montoDe(b.pdy_ventas); }, 0);
+  return { n:bs.length, porDia: bs.length ? suma / (bs.length * 7) : 0 };
+}
 function pctDe(v){ var n = montoDe(v); if(n > 0 && n < 1) n = n * 100; return Math.round(n * 100) / 100; }
 function diasQuedan(){
   var p = hoyISO().split("-").map(Number);
@@ -859,14 +870,15 @@ function fluCalc(){
   var libre = t ? t.act - t.pas - falta - otrosFalta : null;
   var d = diasQuedan();
   var v30 = montoDe(P.ventas_30), porDia = v30 / 30, resto = porDia * d.quedan;
+  var pdy = pdyPromedio(), pdyResto = pdy.porDia * d.quedan;
   var rec = montoDe(P.recorte_pct) / 100, costo = montoDe(P.costo_pct) / 100, comPct = montoDe(P.comision_pct) / 100;
   var colchon = (P.colchon == null || P.colchon === "") ? total : montoDe(P.colchon);
   function esc(nombre, recorte){
-    var aj = resto * (1 - recorte), cm = aj * costo, com = aj * comPct;
-    var fin = libre == null ? null : libre + aj - cm - com;
-    return { nombre:nombre, recorte:recorte, ajustada:aj, costo:cm, comision:com, fin:fin, colchon:colchon, usar: fin == null ? null : fin - colchon };
+    var aj = resto * (1 - recorte), com = aj * comPct, pAj = pdyResto * (1 - recorte), pCom = pAj * PYA_COMISION / 100, cm = (aj + pAj) * costo;
+    var fin = libre == null ? null : libre + aj + pAj - cm - com - pCom;
+    return { nombre:nombre, recorte:recorte, ajustada:aj, pdy:pAj, pdyCom:pCom, costo:cm, comision:com, fin:fin, colchon:colchon, usar: fin == null ? null : fin - colchon };
   }
-  return { total:total, falta:falta, pagado:total - falta, otrosTotal:otrosTotal, otrosFalta:otrosFalta, ult:ult, t:t, libre:libre, dias:d, v30:v30, porDia:porDia, resto:resto,
+  return { total:total, falta:falta, pagado:total - falta, otrosTotal:otrosTotal, otrosFalta:otrosFalta, ult:ult, t:t, libre:libre, dias:d, v30:v30, porDia:porDia, resto:resto, pdy:pdy,
     rec:rec, costoPct:costo, comPct:comPct, colchon:colchon, colchonAuto:(P.colchon == null || P.colchon === ""),
     esc:[ esc("Pesimista", rec), esc("Normal", 0), esc("Sin ventas", 1) ] };
 }
@@ -1035,8 +1047,10 @@ function proyCalcEl(){
   fila("Venta resto del mes", cada(function(){ return plata(c.resto); }));
   fila("Recorte", E.map(function(e){ return e.recorte === 1 ? "no entra nada" : e.recorte ? "− " + fmt(e.recorte * 100) + " %" : "—"; }));
   fila("Venta ajustada", E.map(function(e){ return plata(e.ajustada); }));
+  if(c.pdy.n) fila("Venta PedidosYa ajustada (" + plata(c.pdy.porDia) + " por día)", E.map(function(e){ return plata(e.pdy); }));
   fila("Costo de mercadería (" + fmt(c.costoPct * 100) + " %)", E.map(function(e){ return "− " + plata(e.costo); }));
   fila("Comisión de tarjeta (" + fmt(c.comPct * 100) + " %)", E.map(function(e){ return "− " + plata(e.comision); }));
+  if(c.pdy.n) fila("Comisión PedidosYa (" + fmt(PYA_COMISION) + " %)", E.map(function(e){ return "− " + plata(e.pdyCom); }));
   if(c.libre != null){
     fila("Plata libre hoy", E.map(function(){ return plata(c.libre); }));
     fila("Plata a fin de mes", E.map(function(e){ return plata(e.fin); }), "t");
@@ -1169,6 +1183,18 @@ function balFormEl(){
   box.appendChild(el("div", { cls:"bal-res" },
     el("div", {}, el("span", { text:"Total (activos − pasivos)" }), resN),
     el("div", {}, el("span", { text:"Líquido pagando pasivos" }), resL)));
+  // PedidosYa: venta bruta de los últimos 7 días; no suma a los activos (eso es "A cobrar PedidosYa"), va a la proyección
+  var pv = el("input", { cls:"bal-in m", type:"text", inputmode:"decimal", value:F.pdy_ventas, placeholder:"0", "aria-label":"Ventas PedidosYa, últimos 7 días" });
+  var pCom = el("b"), pNet = el("b");
+  function pdyCuentas(){ var x = pdyNeto(montoDe(F.pdy_ventas)); pCom.textContent = "− " + plata(x.com); pNet.textContent = plata(x.neto); }
+  pv.addEventListener("input", function(){ F.pdy_ventas = pv.value; pdyCuentas(); actualizarPendientes(); });
+  pv.addEventListener("change", function(){ if(pv.value.trim() !== "") pv.value = montoTexto(montoDe(pv.value)); F.pdy_ventas = pv.value; pdyCuentas(); actualizarPendientes(); });
+  pdyCuentas();
+  box.appendChild(el("div", { cls:"proy-grid", style:"margin-top:3mm" },
+    el("label", { cls:"proy-f" }, el("span", { cls:"pl", text:"Ventas PedidosYa" }), pv, el("span", { cls:"pn", text:"Venta total de los 7 días hasta la fecha" }))));
+  box.appendChild(el("div", { cls:"bal-res" },
+    el("div", {}, el("span", { text:"Comisión PedidosYa (" + fmt(PYA_COMISION) + " %)" }), pCom),
+    el("div", {}, el("span", { text:"Neto PedidosYa" }), pNet)));
   var nota = el("input", { cls:"bal-in", type:"text", value:F.nota, placeholder:"Nota (opcional)", style:"width:100%;margin-top:3mm", "aria-label":"Nota" });
   nota.addEventListener("input", function(){ F.nota = nota.value; actualizarPendientes(); });
   box.appendChild(nota);
@@ -1183,7 +1209,8 @@ function balLimpio(F){
       .map(function(r){ var o = { nombre:espaciosB(r.nombre) || (esPas ? "Pasivo" : "Activo"), monto:Math.round(montoDe(r.monto) * 100) / 100 };
         if(esPas) o.tipo = tipoPas(r); else o.cobrar = !!r.cobrar; return o; });
   };
-  return { activos:limpia(F.activos, false), pasivos:limpia(F.pasivos, true), nota:espaciosB(F.nota) || null };
+  return { activos:limpia(F.activos, false), pasivos:limpia(F.pasivos, true),
+    pdy_ventas: pdyCargada(F) ? Math.round(montoDe(F.pdy_ventas) * 100) / 100 : null, nota:espaciosB(F.nota) || null };
 }
 function balHayDatos(F){
   if(!F) return false;
@@ -1192,7 +1219,7 @@ function balHayDatos(F){
   var base = F.id ? (DATA.balance || []).filter(function(b){ return b.id === F.id; })[0] : (DATA.balance || [])[0];
   if(!base) return true;
   if(F.id && F.fecha !== String(base.fecha).slice(0,10)) return true;
-  return JSON.stringify(L) !== JSON.stringify(balLimpio({ activos:base.activos, pasivos:base.pasivos, nota:base.nota }));
+  return JSON.stringify(L) !== JSON.stringify(balLimpio({ activos:base.activos, pasivos:base.pasivos, pdy_ventas: F.id ? base.pdy_ventas : null, nota:base.nota }));
 }
 function listaCambios(tipo){
   var G = FLU[tipo] || [], c = { nuevas:[], cambiadas:[], borrar:FLU.borrar[tipo] || [] };
@@ -1256,6 +1283,7 @@ async function guardarBalance(){
   var F = BAL.form;
   var cuerpo = Object.assign({ fecha:F.fecha }, balLimpio(F), { updated_at:new Date().toISOString() });
   var mismo = (DATA.balance || []).filter(function(b){ return String(b.fecha).slice(0,10) === F.fecha; })[0];
+  if(!F.id && cuerpo.pdy_ventas == null) delete cuerpo.pdy_ventas;   // reemplaza uno del mismo día: no pisar lo cargado
   var id = mismo ? mismo.id : F.id;
   if(id) await fluReq("PATCH", "balances", "id=eq." + id, cuerpo);
   else await fluReq("POST", "balances", "", cuerpo);
@@ -1401,6 +1429,12 @@ function balHist(lista, tl){
       });
       tb.appendChild(el("tr", { cls:"t" }, el("td", { text:"Total" }), el("td", { cls:"num", text:plata(t.neto) })));
       tb.appendChild(el("tr", { cls:"t" }, el("td", { text:"Líquido pagando pasivos" }), el("td", { cls:"num", text:plata(t.liq) })));
+      if(pdyCargada(b)){
+        var pn = pdyNeto(montoDe(b.pdy_ventas));
+        tb.appendChild(el("tr", { cls:"t" }, el("td", { text:"Ventas PedidosYa (7 días)" }), el("td", { cls:"num", text:plata(pn.bruto) })));
+        tb.appendChild(el("tr", {}, el("td", { text:"Comisión (" + fmt(PYA_COMISION) + " %)" }), el("td", { cls:"num", text:"− " + plata(pn.com) })));
+        tb.appendChild(el("tr", {}, el("td", { text:"Neto PedidosYa" }), el("td", { cls:"num", text:plata(pn.neto) })));
+      } else tb.appendChild(el("tr", { cls:"t" }, el("td", { text:"Ventas PedidosYa (7 días)" }), el("td", { cls:"num", text:"sin cargar" })));
       det.appendChild(tb);
       if(b.nota) det.appendChild(el("div", { cls:"nota", text:b.nota }));
       det.appendChild(el("div", { cls:"bal-act" },

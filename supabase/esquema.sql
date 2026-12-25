@@ -197,6 +197,7 @@ create table public.balances (
   fecha date not null,
   activos jsonb not null default '[]'::jsonb,
   pasivos jsonb not null default '[]'::jsonb,
+  pdy_ventas numeric,   -- 034: venta bruta de PedidosYa de los 7 días hasta la fecha (null = sin cargar)
   nota text,
   created_at timestamp with time zone not null default now(),
   updated_at timestamp with time zone not null default now(),
