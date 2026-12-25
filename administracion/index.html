@@ -404,6 +404,9 @@
   .fpop.pya-pop .pprod{display:flex;justify-content:space-between;gap:3mm;width:100%;border:0;background:none;padding:1.8mm 2mm;text-align:left;color:var(--ink);font:500 10pt/1.25 Archivo,sans-serif;cursor:pointer}
   .pya-pop .pprod:hover,.pya-pop .pprod:focus-visible{background:#eef3fb;outline:none} .pya-pop small{flex:none;color:var(--muted)} .pya-pop small.neg{color:var(--warn);font-weight:700}
   .pya-c td{vertical-align:middle} .pya-c .fijo.ed input{font-weight:600;min-width:150px}
+  .com-f{display:grid;grid-template-columns:2fr 3fr 1.4fr 1fr auto;align-items:end;gap:3mm;margin-bottom:4mm} .com-f .btn{height:10mm}
+  .com-t .fijo.ed{min-width:150px} .com-t .fijo.ed input{font-weight:600} .com-t td.para input{min-width:240px} .com-t td.cat input{min-width:120px}
+  @media (max-width:700px){ .com-f{grid-template-columns:1fr 1fr} .com-f .ancho,.com-f .btn{grid-column:1/-1} .com-f .bal-in,.com-t td.ed input{font-size:16px} .com-t td.ed input{height:42px} }
   .pya-items > div{display:grid;grid-template-columns:46px minmax(0,1fr) auto auto;align-items:center;gap:2mm;margin-bottom:1mm;min-width:320px}
   .pya-items input,.pya-add{height:28px;border:1px solid var(--line);border-radius:1mm;background:#f7f9fd;padding:0 1.4mm;font:500 9pt/1 Archivo,sans-serif;color:var(--ink)}
   .pya-add{width:100%;text-align:left;color:var(--accent);font-weight:600;cursor:pointer} .pya-items small{color:var(--muted)} .pya-items small.neg{color:var(--warn);font-weight:700}
@@ -642,7 +645,7 @@ function toast(msg){ var t = $("toast"); t.textContent = msg; t.classList.add("s
    Inicio con dos apartados separados (como Stock y Pedidos): Balance y Arqueo de caja.
    El apartado va en el # de la dirección, así el "atrás" del celular vuelve al inicio. */
 var TAB = "menu";
-var SECCIONES = { balance:"Balance", arqueo:"Arqueo de caja", cierre:"Cierre de mes", costospya:"Costos PedidosYa" };
+var SECCIONES = { balance:"Balance", arqueo:"Arqueo de caja", cierre:"Cierre de mes", costospya:"Costos PedidosYa", compras:"Lista de compras" };
 var DATA = { balance:null };
 var ERR = { balance:null };
 function openPanel(){ $("view-panel").hidden = false; loadAll(); }
@@ -693,7 +696,8 @@ function renderMenu(pane){
   [["balance", "Balance", "Proyección, balance semanal y gastos fijos"],
    ["arqueo", "Arqueo de caja", "Contar billetes, tarjetas y registrar la propina de cada cierre"],
    ["cierre", "Cierre de mes", "Ventas, gastos por categoría y resultado de cada mes"],
-   ["costospya", "Costos PedidosYa", "Precio, costo y margen de cada producto en el local y en PedidosYa"]].forEach(function(m){
+   ["costospya", "Costos PedidosYa", "Precio, costo y margen de cada producto en el local y en PedidosYa"],
+   ["compras", "Lista de compras", "Qué comprar, para qué y a qué precio"]].forEach(function(m){
     g.appendChild(el("button", { cls:"menu-card", type:"button", onClick:function(){ irA(m[0]); } },
       el("span", { cls:"mt", text:m[1] }), el("span", { cls:"md", text:m[2] }), el("span", { cls:"mg", text:"Entrar →" })));
   });
@@ -702,12 +706,13 @@ function renderMenu(pane){
 function render(){
   var pane = $("pane"); pane.innerHTML = "";
   $("bar").hidden = TAB === "menu";
-  document.body.classList.toggle("cie-ancho", TAB === "cierre" || TAB === "costospya");
+  document.body.classList.toggle("cie-ancho", TAB === "cierre" || TAB === "costospya" || TAB === "compras");
   $("sec-title").textContent = TAB === "menu" ? "" : SECCIONES[TAB];
   if(TAB === "menu"){ renderMenu(pane); return; }
   if(TAB === "arqueo"){ renderArqueo(pane); return; }
   if(TAB === "cierre"){ renderCierre(pane); return; }
   if(TAB === "costospya"){ renderPya(pane); return; }
+  if(TAB === "compras"){ renderCompras(pane); return; }
   if(ERR.balance === "sin-tabla"){ renderBalanceSinTabla(pane); return; }
   if(ERR.balance){
     pane.appendChild(el("div", { cls:"aviso" }, el("b", { text:"No se pudieron cargar los datos. " }),
@@ -2469,6 +2474,114 @@ function pyaCombos(pane){
   pane.appendChild(el("button", { cls:"btn", type:"button", style:"margin-top:3mm", text:"+ Combo", onClick:pyaComboNuevo }));
 }
 function pyaRedibujar(){ var w = $("pya-w"), x = w ? w.scrollLeft : 0, y = w ? w.scrollTop : 0; render(); w = $("pya-w"); if(w){ w.scrollLeft = x; w.scrollTop = y; } }
+
+/* ============ Lista de compras ============
+   Tabla compras (migración 035): qué, para qué, categoría y precio (vacío = sin buscar). Se edita en la misma tabla; las nuevas quedan arriba. */
+var COM = { lista:null, err:null, cargando:false, at:0, filtros:{}, orden:null, cambios:0, guardando:false, form:{ item:"", para:"", categoria:"", precio:"" } };
+var COM_COLS = [
+  { k:"item", t:"Qué", ed:"fijo" }, { k:"para", t:"Para qué", ed:"para" }, { k:"categoria", t:"Categoría", ed:"cat", f:true }, { k:"precio", t:"Precio", ed:"", n:true }
+];
+async function loadCompras(){
+  if(COM.cargando) return;
+  COM.cargando = true;
+  var cambios = COM.cambios;
+  try{ var r = await fluReq("GET", "compras", "select=*&order=id.desc"); if(cambios === COM.cambios) COM.lista = r; COM.err = null; }
+  catch(e){ if(!COM.lista) COM.err = e.message; }
+  COM.cargando = false; COM.at = Date.now();
+  var a = document.activeElement;
+  if(TAB === "compras" && !(a && $("pane").contains(a) && a.tagName === "INPUT") && !document.querySelector(".fpop")) pyaRedibujar();
+}
+function comPrecio(v){ var n = Math.round(montoDe(v) * 100) / 100; return n > 0 ? n : null; }
+function comCats(){ return (COM.lista || []).map(function(c){ return c.categoria; }).filter(function(v, i, a){ return v && a.indexOf(v) === i; }).sort(function(a, b){ return a.localeCompare(b, "es"); }); }
+// si la categoría ya existe escrita distinto (mayúsculas o tildes), usa la que ya está
+function comCat(v){
+  function norm(t){ return t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
+  v = espaciosB(v); if(!v) return null;
+  return comCats().filter(function(c){ return norm(c) === norm(v); })[0] || v.charAt(0).toUpperCase() + v.slice(1);
+}
+async function comAgregar(){
+  var F = COM.form, item = espaciosB(F.item);
+  if(!item){ toast("Falta qué comprar"); return; }
+  if(COM.guardando) return;
+  COM.guardando = true; COM.cambios++;
+  try{
+    var r = await fluReq("POST", "compras", "", { item:item, para:espaciosB(F.para) || null, categoria:comCat(F.categoria), precio:comPrecio(F.precio) }, true);
+    COM.cambios++; COM.lista.unshift(r[0]); COM.form = { item:"", para:"", categoria:"", precio:"" }; COM.filtros = {};
+    toast("Agregado"); if(TAB === "compras") render();
+  }catch(e){ toast("No se pudo agregar"); }
+  COM.guardando = false;
+}
+async function comGuardar(c, cambio){
+  COM.cambios++;
+  var antes = {}; Object.keys(cambio).forEach(function(k){ antes[k] = c[k]; });
+  Object.assign(c, cambio);
+  try{ await fluReq("PATCH", "compras", "id=eq." + c.id, Object.assign({ updated_at:new Date().toISOString() }, cambio)); COM.cambios++; toast("Guardado"); }
+  catch(e){ Object.assign(c, antes); toast("No se pudo guardar"); if(TAB === "compras") pyaRedibujar(); }
+}
+async function comBorrar(c){
+  if(!confirm("¿Borrar " + c.item + "?")) return;
+  COM.cambios++;
+  try{ await fluReq("DELETE", "compras", "id=eq." + c.id); COM.cambios++; COM.lista = COM.lista.filter(function(x){ return x !== c; }); pyaRedibujar(); }
+  catch(e){ toast("No se pudo borrar"); }
+}
+function renderCompras(pane){
+  if(!COM.cargando && Date.now() - COM.at > 15000) loadCompras();
+  if(COM.err){ pane.appendChild(el("div", { cls:"aviso" }, el("b", { text:"No se pudo cargar la lista. " }), "(" + COM.err + ") ",
+    el("button", { cls:"btn ghost", type:"button", text:"Reintentar", onClick:function(){ COM.err = null; loadCompras(); render(); } }))); return; }
+  if(!COM.lista){ pane.appendChild(el("div", { cls:"empty", text:"Cargando…" })); return; }
+  var dl = el("datalist", { id:"com-cats" }); comCats().forEach(function(c){ dl.appendChild(el("option", { value:c })); }); pane.appendChild(dl);
+
+  var form = el("form", { cls:"com-f" });
+  COM_COLS.forEach(function(c){
+    var i = el("input", { cls:"bal-in" + (c.n ? " m" : ""), type:"text", value:COM.form[c.k], autocomplete:"off" });
+    if(c.n) i.setAttribute("inputmode", "decimal"); if(c.f) i.setAttribute("list", "com-cats");
+    i.addEventListener("input", function(){ COM.form[c.k] = i.value; });
+    form.appendChild(el("label", { cls:"proy-f" + (c.k === "item" || c.k === "para" ? " ancho" : "") }, el("span", { cls:"pl", text:c.t }), i));
+  });
+  form.appendChild(el("button", { cls:"btn", type:"submit", text:"+ Agregar" }));
+  form.addEventListener("submit", function(e){ e.preventDefault(); comAgregar(); });
+  pane.appendChild(form);
+
+  var o = COM.orden, oc = o && COM_COLS.filter(function(c){ return c.k === o.k; })[0];
+  function txt(a, b){ return String(a || "").localeCompare(String(b || ""), "es"); }
+  var ver = COM.lista.filter(function(x){ return COM_COLS.every(function(c){ var s = COM.filtros[c.k]; return !s || s.has(x[c.k] || ""); }); });
+  if(oc) ver.sort(function(a, b){
+    var va = a[oc.k], vb = b[oc.k];
+    if(!va || !vb) return !va && !vb ? 0 : !va ? 1 : -1;   // lo vacío, al final
+    return (oc.n ? montoDe(va) - montoDe(vb) : txt(va, vb)) * o.s;
+  });
+  var h = el("tr"), tb = el("tbody");
+  COM_COLS.forEach(function(c){
+    var on = o && o.k === c.k;
+    h.appendChild(el("th", { cls:c.ed === "fijo" ? "fijo" : "" }, el("div", {},
+      el("button", { type:"button", cls:"ord", title:"Ordenar", text:c.t + (on ? (o.s > 0 ? " ↑" : " ↓") : ""), onClick:function(){
+        COM.orden = !on ? { k:c.k, s:c.n ? -1 : 1 } : o.s === (c.n ? -1 : 1) ? { k:c.k, s:-o.s } : null; pyaRedibujar(); } }),
+      c.f ? el("button", { type:"button", cls:"fil" + (COM.filtros[c.k] ? " on" : ""), text:"▾", "aria-label":"Filtrar " + c.t, onClick:function(e){
+        var vals = COM.lista.map(function(x){ return x[c.k] || ""; }).filter(function(v, i, a){ return a.indexOf(v) === i; }).sort(txt);
+        filtroPop(e.currentTarget, c.t, vals, function(v){ return v || "(vacío)"; }, COM.filtros[c.k], function(s){ COM.filtros[c.k] = s; });
+      } }) : null)));
+  });
+  h.appendChild(el("th"));
+  ver.forEach(function(x){
+    var tr = el("tr");
+    COM_COLS.forEach(function(c){
+      function valor(){ return x[c.k] == null ? "" : c.n ? montoTexto(montoDe(x[c.k])) : x[c.k]; }
+      var i = el("input", { type:"text", cls:c.n ? "num" : "", value:valor(), "aria-label":c.t + " de " + x.item });
+      if(c.n) i.setAttribute("inputmode", "decimal"); if(c.f) i.setAttribute("list", "com-cats");
+      i.addEventListener("keydown", function(e){ if(e.key === "Enter") i.blur(); });
+      i.addEventListener("change", function(){
+        var v = c.n ? comPrecio(i.value) : c.f ? comCat(i.value) : espaciosB(i.value) || null, q = {};
+        if(c.k === "item" && !v){ i.value = valor(); return; }
+        q[c.k] = v; comGuardar(x, q); i.value = valor();
+      });
+      tr.appendChild(el("td", { cls:(c.ed + " ed").trim() }, i));
+    });
+    tr.appendChild(el("td", {}, el("button", { cls:"bal-x", type:"button", text:"×", title:"Borrar", "aria-label":"Borrar " + x.item, onClick:function(){ comBorrar(x); } })));
+    tb.appendChild(tr);
+  });
+  if(!ver.length) tb.appendChild(el("tr", {}, el("td", { colspan:String(COM_COLS.length + 1), cls:"empty", text: COM.lista.length ? "Nada coincide con el filtro." : "Nada para comprar todavía." })));
+  pane.appendChild(el("div", { cls:"pya-w", id:"pya-w" }, el("table", { cls:"pya-t com-t" }, el("thead", {}, h), tb)));
+}
 
 /* ---------- arranque ---------- */
 ACCESO.entrar("administracion", openPanel);

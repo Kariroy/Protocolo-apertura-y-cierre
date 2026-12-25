@@ -314,6 +314,18 @@ create table public.pdy_combos (
   constraint pdy_combos_pkey primary key (id)
 );
 
+-- Lista de compras (035): precio null = todavía sin buscar
+create table public.compras (
+  id bigint generated always as identity not null,
+  item text not null,
+  para text,
+  categoria text,
+  precio numeric check (precio > 0),
+  created_at timestamp with time zone not null default now(),
+  updated_at timestamp with time zone not null default now(),
+  constraint compras_pkey primary key (id)
+);
+
 
 -- ============ Tabla de prueba (ninguna app la usa; se puede borrar) ============
 
