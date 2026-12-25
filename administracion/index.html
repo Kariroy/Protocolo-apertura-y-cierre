@@ -2358,7 +2358,7 @@ function pyaProductos(pane){
 /* Combos: tabla pdy_combos (migración 032). items = [{ id: producto de Fudo, cant }]; el costo sale siempre del costo actual de cada producto. */
 var PYA_COMBO_COLS = [
   { k:"local", t:"Por separado en el local", n:"$" }, { k:"costo", t:"Costo", n:"$" },
-  { k:"w", t:"Precio del combo", n:"in", campo:"precio" }, { k:"desc", t:"Descuento %", n:"in%", campo:"descuento" }, { k:"fin", t:"Precio con descuento", n:"$" },
+  { k:"w", t:"Precio del combo", n:"in", campo:"precio" }, { k:"desc", t:"Descuento %", n:"in%", campo:"descuento" }, { k:"descM", t:"Descuento $", n:"$" }, { k:"fin", t:"Precio con descuento", n:"$" },
   { k:"com", t:"Comisión " + PYA_COMISION + " %", n:"$" }, { k:"costoTot", t:"Costo + comisión", n:"$" }, { k:"margenW", t:"Margen", n:"$" }, { k:"margenWPc", t:"Margen %", n:"%" }
 ];
 function pyaProd(id){ return PYA.prods.filter(function(p){ return p.id === Number(id); })[0]; }
@@ -2369,6 +2369,7 @@ function pyaComboCuentas(c){
   c.items.forEach(function(i){ var p = pyaProd(i.id) || {}; suma("local", p.precio, i.cant); suma("costo", p.costo, i.cant); });
   if(!c.items.length) x.local = x.costo = null;
   pyaVenta(x, c.precio == null ? null : montoDe(c.precio), c.descuento, x.costo);
+  x.descM = x.desc && x.fin != null ? x.w - x.fin : null;
   if(!x.desc) x.fin = null;
   return x;
 }
