@@ -403,6 +403,9 @@
   .pya-pop .pcat{padding:2mm 2mm 1mm;font:700 7.5pt/1.2 'IBM Plex Mono',monospace;text-transform:uppercase;color:var(--muted)}
   .fpop.pya-pop .pprod{display:flex;justify-content:space-between;gap:3mm;width:100%;border:0;background:none;padding:1.8mm 2mm;text-align:left;color:var(--ink);font:500 10pt/1.25 Archivo,sans-serif;cursor:pointer}
   .pya-pop .pprod:hover,.pya-pop .pprod:focus-visible{background:#eef3fb;outline:none} .pya-pop small{flex:none;color:var(--muted)} .pya-pop small.neg{color:var(--warn);font-weight:700}
+  .pya-est{height:28px;padding:0 2mm;border:1px solid var(--line);border-radius:1mm;background:#fff;color:var(--muted);cursor:pointer;font:700 7.5pt/1 'IBM Plex Mono',monospace;text-transform:uppercase}
+  .pya-est.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .pya-t .pya-sep td{background:#efe8da;padding:3mm 1.8mm 1.4mm} .pya-sep span{position:sticky;left:1.8mm;font:700 9pt/1.2 'IBM Plex Mono',monospace;text-transform:uppercase}
   .pya-c td{vertical-align:middle} .pya-c .fijo.ed input{font-weight:600;min-width:150px}
   .com-f{display:grid;grid-template-columns:2fr 3fr 1.4fr 1fr auto;align-items:end;gap:3mm;margin-bottom:4mm} .com-f .btn{height:10mm}
   .com-t .fijo.ed{min-width:150px} .com-t .fijo.ed input{font-weight:600} .com-t td.para input{min-width:240px} .com-t td.cat input{min-width:120px}
@@ -2355,7 +2358,7 @@ function pyaProductos(pane){
   if(!ver.length) tb.appendChild(el("tr", {}, el("td", { colspan:String(cols.length), cls:"empty", text:"Ningún producto coincide con el filtro." })));
   pane.appendChild(el("div", { cls:"pya-w", id:"pya-w" }, el("table", { cls:"pya-t" }, el("thead", {}, h), tb)));
 }
-/* Combos: tabla pdy_combos (migración 032). items = [{ id: producto de Fudo, cant }]; el costo sale siempre del costo actual de cada producto. */
+/* Combos: tabla pdy_combos (migraciones 032 y 036). Los borradores (borrador = true) van abajo, aparte; un combo nuevo arranca como borrador. items = [{ id: producto de Fudo, cant }]; el costo sale siempre del costo actual de cada producto. */
 var PYA_COMBO_COLS = [
   { k:"local", t:"Por separado en el local", n:"$" }, { k:"costo", t:"Costo", n:"$" },
   { k:"w", t:"Precio del combo", n:"in", campo:"precio" }, { k:"desc", t:"Descuento %", n:"in%", campo:"descuento" }, { k:"descM", t:"Descuento $", n:"$" }, { k:"fin", t:"Precio con descuento", n:"$" },
@@ -2377,13 +2380,17 @@ async function pyaComboGuardar(c, cambio){
   PYA.cambios++;
   var antes = {}; Object.keys(cambio).forEach(function(k){ antes[k] = c[k]; });
   Object.assign(c, cambio);
-  if(cambio.items) pyaRedibujar(); else pyaComboFila(c);
+  if(cambio.items || "borrador" in cambio) pyaRedibujar(); else pyaComboFila(c);
   try{ await fluReq("PATCH", "pdy_combos", "id=eq." + c.id, Object.assign({ updated_at:new Date().toISOString() }, cambio)); PYA.cambios++; toast("Guardado"); }
-  catch(e){ Object.assign(c, antes); toast("No se pudo guardar el combo"); if(TAB === "costospya") pyaRedibujar(); }
+  catch(e){ Object.assign(c, antes); toast(e.sinTabla ? "Falta correr supabase/036 en Supabase" : "No se pudo guardar el combo"); if(TAB === "costospya") pyaRedibujar(); }
 }
 async function pyaComboNuevo(){
   PYA.cambios++;
-  try{ var r = await fluReq("POST", "pdy_combos", "", { nombre:"Combo " + (PYA.combos.length + 1), items:[] }, true); PYA.cambios++; PYA.combos.push(r[0]); pyaRedibujar(); }
+  var nuevo = { nombre:"Combo " + (PYA.combos.length + 1), items:[] };
+  try{
+    var r = await fluReq("POST", "pdy_combos", "", Object.assign({ borrador:true }, nuevo), true)
+      .catch(function(e){ if(!e.sinTabla) throw e; return fluReq("POST", "pdy_combos", "", nuevo, true); });   // sin la columna de la 036: se crea activo, como antes
+    PYA.cambios++; PYA.combos.push(r[0]); pyaRedibujar(); }
   catch(e){ toast("No se pudo crear el combo"); }
 }
 async function pyaComboBorrar(c){
@@ -2437,11 +2444,11 @@ function pyaBuscar(c){
   pintar(); ubicar(); busca.focus();
 }
 function pyaCombos(pane){
-  var h = el("tr", {}, el("th", { cls:"fijo" }, el("span", { text:"Combo" })), el("th", {}, el("span", { text:"Productos" })));
+  var h = el("tr", {}, el("th", { cls:"fijo" }, el("span", { text:"Combo" })), el("th", {}, el("span", { text:"Estado" })), el("th", {}, el("span", { text:"Productos" })));
   PYA_COMBO_COLS.forEach(function(c, i){ h.appendChild(el("th", { cls:i > 1 ? "pya" : "" }, el("span", { text:c.t }))); });
   h.appendChild(el("th"));
-  var tb = el("tbody");
-  PYA.combos.forEach(function(c){
+  var tb = el("tbody"), activos = PYA.combos.filter(function(c){ return !c.borrador; }), borradores = PYA.combos.filter(function(c){ return c.borrador; });
+  function fila(c){
     var x = pyaComboCuentas(c), nom = el("input", { type:"text", value:c.nombre || "", "aria-label":"Nombre del combo" });
     nom.addEventListener("keydown", function(e){ if(e.key === "Enter") nom.blur(); });
     nom.addEventListener("change", function(){ pyaComboGuardar(c, { nombre:espaciosB(nom.value) || "Combo" }); });
@@ -2455,7 +2462,9 @@ function pyaCombos(pane){
         el("button", { cls:"bal-x", type:"button", text:"×", "aria-label":"Quitar " + (p ? p.nombre : "producto"), onClick:function(){ con(function(){ return null; }); } })));
     });
     lista.appendChild(el("button", { cls:"pya-add", type:"button", "data-add":String(c.id), "aria-label":"Agregar producto a " + c.nombre, text:"+ Agregar producto", onClick:function(){ pyaBuscar(c); } }));
-    var tr = el("tr", {}, el("td", { cls:"fijo ed" }, nom), lista);
+    var est = el("button", { cls:"pya-est" + (c.borrador ? "" : " on"), type:"button", text:c.borrador ? "Borrador" : "Activo", title:c.borrador ? "Pasar a activo" : "Pasar a borrador",
+      "aria-label":c.nombre + ": " + (c.borrador ? "borrador, pasar a activo" : "activo, pasar a borrador"), onClick:function(){ pyaComboGuardar(c, { borrador:!c.borrador }); } });
+    var tr = el("tr", {}, el("td", { cls:"fijo ed" }, nom), el("td", {}, est), lista);
     PYA_COMBO_COLS.forEach(function(q){
       if(!q.campo){ tr.appendChild(pyaColor(el("td", { cls:"num" + (x[q.k] < 0 ? " neg" : ""), "data-combo":String(c.id), "data-k":q.k, text:pyaTxt(q, x[q.k]) }), q.k, x[q.k])); return; }
       var i = el("input", { type:"text", cls:"num", inputmode:"decimal", value:pyaTxt(q, x[q.k]), "aria-label":q.t + " de " + c.nombre });
@@ -2469,8 +2478,12 @@ function pyaCombos(pane){
     });
     tr.appendChild(el("td", {}, el("button", { cls:"bal-x", type:"button", text:"×", title:"Borrar combo", "aria-label":"Borrar " + c.nombre, onClick:function(){ pyaComboBorrar(c); } })));
     tb.appendChild(tr);
-  });
-  if(!PYA.combos.length) tb.appendChild(el("tr", {}, el("td", { colspan:String(PYA_COMBO_COLS.length + 3), cls:"empty", text:"Sin combos todavía." })));
+  }
+  var ancho = String(PYA_COMBO_COLS.length + 4);
+  activos.forEach(fila);
+  if(!activos.length) tb.appendChild(el("tr", {}, el("td", { colspan:ancho, cls:"empty", text:borradores.length ? "Sin combos activos." : "Sin combos todavía." })));
+  if(borradores.length) tb.appendChild(el("tr", { cls:"pya-sep" }, el("td", { colspan:ancho }, el("span", { text:"Borradores" }))));
+  borradores.forEach(fila);
   pane.appendChild(el("div", { cls:"pya-w", id:"pya-w" }, el("table", { cls:"pya-t pya-c" }, el("thead", {}, h), tb)));
   pane.appendChild(el("button", { cls:"btn", type:"button", style:"margin-top:3mm", text:"+ Combo", onClick:pyaComboNuevo }));
 }
