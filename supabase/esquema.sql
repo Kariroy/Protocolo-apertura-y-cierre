@@ -309,6 +309,7 @@ create table public.pdy_combos (
   items jsonb not null default '[]'::jsonb,
   precio numeric check (precio > 0),
   descuento numeric check (descuento > 0 and descuento < 100),
+  borrador boolean not null default false,  -- 036: true = prueba, va abajo aparte de los activos
   created_at timestamp with time zone not null default now(),
   updated_at timestamp with time zone not null default now(),
   constraint pdy_combos_pkey primary key (id)

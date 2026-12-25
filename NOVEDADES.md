@@ -6,7 +6,7 @@ No es un changelog de todo: solo lo que afecta a otra app, al hub, a la base o a
 
 ---
 
-- **25-dic-2026 · Administración** · Costos PedidosYa → Combos: botón **Activo / Borrador**; los borradores van abajo, aparte, y un combo nuevo arranca como borrador. Base: `pdy_combos.borrador` (`036`, **FALTA CORRER**; sin ella los combos andan como antes, todos activos). Al correrla, actualizar `esquema.sql`. Próxima migración: `037`.
+- **25-dic-2026 · Administración** · Costos PedidosYa → Combos: botón **Activo / Borrador**; los borradores van abajo, aparte, y un combo nuevo arranca como borrador. Base: `pdy_combos.borrador` (`036`, corrida); `esquema.sql` actualizado. Próxima migración: `037`.
 - **25-dic-2026 · Administración** · Tarjeta nueva **Lista de compras**: qué, para qué, categoría y precio (se puede dejar vacío). Si Aurelio dicta algo para comprar, cargarlo en la tabla `compras` con todos los campos completos (usar una categoría que ya exista si sirve). Base: `035`, corrida. Queda para después: elegir qué se compra y qué no (rol director financiero). Próxima migración: `036`.
 - **25-dic-2026 · Reglas (todos los chats)** · Cambió la regla de publicación en `CLAUDE.md`, a pedido de Aurelio: primero se conversa y se llega a un acuerdo con él, sin tocar nada mientras tanto; recién ahí se desarrolla, se sube directo a `main` y se le avisa para que lo pruebe (no hace falta esperar el "subilo").
 - **25-dic-2026 · Administración** · Balance: campo **Ventas PedidosYa** (venta bruta de los 7 días hasta la fecha; la app calcula comisión 35 % y neto). Entra en la Proyección, no en los activos. Base: `balances.pdy_ventas` (`034`, corrida). Próxima migración: `035`.
